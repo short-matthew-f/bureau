@@ -1,3 +1,4 @@
+import * as extra from './service-desk.js'
 import * as c from './precedents.js'
 import * as m from './sim.js'
 import { icon, bar, go, btn, time, money, fmt, pad, amount } from './ui.js'
@@ -23,6 +24,13 @@ const outstanding = (s) =>
     .filter((i) => c.running(s.book, i))
     .sort((i, j) => c.remaining(s, i) - c.remaining(s, j))[0]
 const clock = (s) => time(Math.ceil(m.eta(s)))
+export function checkpoint(s) {
+  if (m.ready(s)) return 'Quota met'
+  if (m.eta(s) < 7 * 86400) return clock(s) + ' to quota'
+  const q = m.best(s)
+  if (q.cost <= s.desk.cash) return 'Bulk upgrades available'
+  return 'Upgrade in ' + time(Math.ceil((q.cost - s.desk.cash) / m.rates(s).money))
+}
 export function priority(s) {
   const b = s.book,
     p = s.post,
@@ -79,6 +87,8 @@ export function priority(s) {
       'file-lesson',
       p === 7 ? 'Rule on claim' : 'Train staff · ' + b.rank + '/3',
     ]
+  const dispatch = extra.priority(s)
+  if (dispatch) return dispatch
   if (b.order < 0)
     return [
       'Two matching labels',
@@ -140,11 +150,11 @@ export function panel(s) {
         icon('chevron-right', 16),
       'docket',
     )
-  return `<section class="agenda"><div class="sectiontop"><h2>Standing orders</h2><small id="officeETA">${m.ready(s) ? 'Quota met' : clock(s) + ' to quota'}</small></div><div class="paper">
+  return `<section class="agenda"><div class="sectiontop"><h2>Standing orders</h2><small id="officeETA">${checkpoint(s)}</small></div><div class="paper">
  ${p ? line('orders', 'workflow', c.subjects[p], profile(s) + (m.rates(s).automated ? ' · quota met' : '')) : line('compare', 'file-search', 'Claim M–01', c.names[0])}
  ${line('cabinet', 'book-open', active === undefined ? 'Evidence · ' + Math.round(c.pairs(s) * 100) + '% paired' : 'Studying ' + c.studies[active].name, orderName(b))}
  ${p && b.rank < 3 ? line('lesson', 'graduation-cap', 'File ' + pad(p + 1) + ' · ' + b.rank + '/3', c.names[p]) : line('archive', 'archive', 'Career ' + (s.careers + 1) + ' · ' + b.best.reduce((a, n) => a + n, 0) + '/23', 'Archive & benefits')}
- </div></section>`
+ ${extra.link(s)}</div></section>`
 }
 function compare(s) {
   const b = s.book

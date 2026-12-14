@@ -1543,3 +1543,118 @@ dialog .fine {
     margin-top: 2px;
   }
 }
+/* Field dispatch slips and the press ledger */
+.agenda .paper {
+  grid-template-rows: none;
+  grid-auto-rows: 1fr;
+}
+.serviceLink {
+  background: #ecf1e6;
+}
+.serviceLink strong {
+  font: 12px Mono;
+  color: var(--orange);
+}
+.load {
+  margin: 7px 0;
+}
+.units {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+.units i {
+  flex: 1;
+  height: 7px;
+  background: #dce1d4;
+}
+.units .filled {
+  background: var(--orange);
+}
+.proposal,
+.crew {
+  font-size: 14px;
+  line-height: 1.15;
+}
+.proposal em {
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  color: var(--ink);
+  background: var(--gold);
+  font: 700 18px Cond;
+}
+.proposal span {
+  max-width: 43%;
+  font-size: 11px;
+}
+.crew b small {
+  display: block;
+  font-weight: 400;
+  opacity: 0.9;
+}
+.crew strong {
+  text-align: right;
+  min-width: 56px;
+}
+.crew span {
+  font-size: 11px;
+}
+.pipe {
+  padding: 14px 4px;
+  margin-top: 10px;
+  background: var(--green);
+  color: var(--white);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.pipe div {
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  gap: 3px;
+  position: relative;
+}
+.pipe div + div {
+  border-left: 1px solid #ffffff60;
+}
+.pipe svg {
+  color: var(--gold);
+}
+.pipe b {
+  font: 700 24px Cond;
+}
+.pipe small {
+  font-size: 10px;
+  letter-spacing: 0;
+}
+#press .booklinks {
+  margin: 0 0 10px;
+}
+#press .booklinks button {
+  padding: 8px;
+  justify-content: center;
+}
+#press summary {
+  padding: 9px 0;
+  cursor: pointer;
+}
+@media (max-width: 364px) {
+  .crew,
+  .proposal {
+    gap: 5px;
+    padding: 8px 6px;
+    font-size: 13px;
+  }
+  .crew svg {
+    display: none;
+  }
+  #packet .forecast b {
+    font-size: 20px;
+  }
+}
+.exchange {
+  font-size: 13px;
+  margin-top: 8px;
+}

@@ -1,4 +1,4 @@
-# Bureau of Lost & Found · 4.0
+# Bureau of Lost & Found · 5.0
 
 [Open the Bureau](https://short-matthew-f.github.io/bureau/)
 
@@ -27,11 +27,40 @@ From Regional onward, meet a return target and a service target. Tap the first s
 
 From National onward a visiting team offers help one third of the way through the return quota. Clear 15% of both targets immediately or open a branch for an extra 12 percentage points of speed until retirement. A promotion closes that appeal. Excess returns fund a capped grant at the next posting. Spend remaining cash on career research before you leave.
 
+## Field teams
+
+Look under **Standing orders** after your first promotion. A team arrives two minutes into each new posting. Later teams take 10 to 40 minutes depending on the office. Three can wait while you are away. The yellow number on each row shows how much room it takes. Select any combination that fits. Watch the highlighted rule and the forecast, then dispatch once.
+
+Early in a posting, adding speed or space for future teams can pay off. Near the end, look at which quota is holding you back. At the Last hearing, for example, calling both witnesses helps returns. Hearing just one helps service. The percentages apply to the full targets. Teams stop at the quota and earn no fees. Promotions replace the team roster and its local bonuses.
+
+## Retirement commissions
+
+Open **Research → Commissions** or compare retirement at a promotion. Reach a quarter of both quotas to qualify for that office’s offer. A retirement lets you take one available commission for good. You can keep going and select an earlier offer when you retire.
+
+| Office | Commission | Effect |
+| --- | --- | --- |
+| Regional | Flying squad | Start each posting with level 5 stations. |
+| National | Carbon charter | Begin a career with three levels of Carbon copies. |
+| International | Customs union | Earn full fees on Fast track and process at balanced speed on Appraisal. |
+| Planetary | Return ticket | Double the work done by spending Lost Time. |
+| Solar System | Sunlight accord | Always keep Solar alignment. Aligned stations elsewhere gain 30% speed. |
+| Galactic | Open borders | Carry the equivalent of three branches into each career. |
+| Universal | Second chances | Begin postings with three teams. Each Galactic or Universal dispatch gives the press an hour of production. |
+
+## The Office of Missing Tomorrows
+
+Retire with a Universal seal to open **Missing Tomorrows** on the desk and under Research. The universe has come back a few days short. Recover them over eight volumes of four publications each. After the eighth volume you can continue with reprints.
+
+- Clerks make drafts. Other clerks turn drafts into histories, then histories into tomorrows. Each volume changes the recipe. Tap a staffed row and then its destination to move a clerk. **Balance** finds the highest sustainable production rate. A large stockpile may make a different arrangement faster for the next publication.
+- **Machinery** consumes stock to improve capacity permanently. Publishing consumes tomorrows and adds three percentage points to the office speed bonus. Finish each original volume to hire a clerk and unlock a law. One law can apply at a time.
+- **Staff exchange** lets either office lend capacity to the other. The arrangement stays active through retirement and offline work. Return to Independent to cancel it.
+- Staff work up to your normal offline limit. The press keeps all progress across careers. Each Universal retirement also runs the press for 12 hours, or 24 hours for a completed Challenge career.
+
 ## Careers and saves
 
 Open **Research** for the casebook, retirement preview and four permanent abilities. Keep more files open, retain discoveries as active rulings, appoint a Municipal deputy or carry staff training forward. A universal seal grants permanent speed. Higher late quotas are now an optional challenge with double final merit. New careers change the mix of paired items and the training problems.
 
-Existing games keep the active posting, games, research, contracts and permanent progress. Returns already on file count toward the new service goal. The first upgrade keeps the old record locally when storage permits. Use **Settings → Export pre-update record** for that backup or **Export record** for your current progress.
+Existing games keep the active posting, games, research, contracts and permanent progress. Returns already on file count toward the new service goal. When upgrading from 4.0, each retirement in the saved history earns the highest unclaimed commission up to that posting. Starting bonuses apply to new postings or careers. Open **Settings → Export pre-5.0 record** for the original backup when storage permits. Use **Export record** for current progress.
 
 ## Departments and contracts
 

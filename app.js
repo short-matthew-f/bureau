@@ -1,3 +1,6 @@
+import * as d from './service.js'
+import { restore as restoreService } from './service.js'
+import * as extra from './service-desk.js'
 import * as c from './precedents.js'
 import { handle as fileAction } from './casebook.js'
 import { release, watchUpdates } from './updates.js'
@@ -58,7 +61,10 @@ function signature() {
     ...b.files.map((_, i) => c.known(b, i)),
     m.rates(s).automated,
     m.ready(s),
-    !!m.award(s),
+    m.award(s),
+    m.choices(s)[0],
+    d.teams(s),
+    d.publishable(s),
   ].join('/')
 }
 function validate(raw) {
@@ -99,6 +105,7 @@ function validate(raw) {
   )
     throw Error()
   c.restore(d)
+  restoreService(d)
   if (d.job?.id === 6 && !(typeof d.job.links === 'number' && d.job.links >= 0)) throw Error()
   d.stars ??= d.wins.map((n) => Array(Math.min(n, 120)).fill(1))
   d.postal ??= postOffice()
@@ -207,8 +214,10 @@ function dialog(title, body, tag = 'Bureau notice') {
   modal.scrollTop = 0
 }
 function settings() {
-  let backup = false
+  let backup = false,
+    serviceBackup = false
   try {
+    serviceBackup = !!localStorage.getItem(key + '.before-service')
     backup = !!localStorage.getItem(key + '.before-casebook')
   } catch {}
   dialog(
@@ -217,7 +226,8 @@ function settings() {
  ${btn('toggle', 'Sound effects <b>' + (s.sound ? 'On' : 'Off') + '</b>', 'sub spread wide')}
  ${btn('motion', 'Motion <b>' + (s.motion ? 'On' : 'Off') + '</b>', 'sub spread wide')}
  <hr>${btn('export', 'Export record' + icon('download'), 'sub spread wide')}
- ${backup ? btn('backup', 'Export pre-update record' + icon('download'), 'sub spread wide') : ''}
+ ${serviceBackup ? btn('backup-service', 'Export pre-5.0 record' + icon('download'), 'sub spread wide') : ''}
+ ${backup ? btn('backup', 'Export pre-4.0 record' + icon('download'), 'sub spread wide') : ''}
  ${btn('import', 'Import record' + icon('upload'), 'sub spread wide')}
  <hr>${btn('install', 'Install app' + icon('plus'), 'primary spread wide')}
  <p class="fine">Bureau of Lost &amp; Found · v${release}${navigator.serviceWorker ? ' · Auto-update on open' : ''}<br>${fmt(Math.floor(s.lifetime))} lifetime returns · ${m.limit(s) / 3600}h offline limit</p>`,
@@ -295,6 +305,17 @@ function live() {
       set('studyTime' + i, t)
       fill('studyBar' + i, s.book.files[i] / c.studies[i].seconds)
     }
+  set('teamClock', d.teams(s) ? 'Assign' : time(d.nextTeam(s)))
+  if (s.seals)
+    set(
+      'pressClock',
+      d.publishable(s)
+        ? 'Publish'
+        : Number.isFinite(d.eta(s))
+          ? time(Math.ceil(d.eta(s)))
+          : 'Paused',
+    )
+  if (modal.open) extra.live(s, modal, dialog)
   set('stampValue', '+' + fmt(m.stampValue(s)))
   set('cash', money(o.cash))
   set('done', fmt(Math.floor(o.done)))
@@ -320,7 +341,7 @@ function live() {
     }
     set('towardService', fmt(Math.floor(s.book.progress)))
     if (s.post) fill('servicebar', s.book.progress / m.target(s))
-    set('officeETA', m.ready(s) ? 'Quota met' : time(Math.ceil(m.eta(s))) + ' to quota')
+    set('officeETA', view.checkpoint(s))
     const active = [0, 1].filter((i) => c.running(s.book, i))
     if (active.length)
       set('studyEta', time(Math.ceil(Math.min(...active.map((i) => c.remaining(s, i))))))
@@ -559,7 +580,9 @@ async function gameAction(act, x, y, drag) {
     busy = false
   }
 }
-function reviewRetirement() {
+let commission
+function reviewRetirement(selected) {
+  commission = selected ?? m.choices(s)[0]
   const won = s.post === 7 && m.ready(s),
     pay = m.award(s)
   const next = [0.25, 0.75].map((v) => m.goal(s) * v).find((v) => v > s.desk.done)
@@ -578,6 +601,8 @@ function reviewRetirement() {
       ' merit.' +
       (benefit ? ' Enough for ' + benefit[0] + '.' : '') +
       '</p>' +
+      extra.commission(s, commission) +
+      (s.seals ? '<p>Keep the press, stock, laws and staff exchange.</p>' : '') +
       (won && s.seals < 3 ? '<p>New seal · +25% permanent office speed.</p>' : '') +
       (!won && next
         ? '<p>One more merit at ' +
@@ -618,6 +643,34 @@ function action(code) {
     return
   }
   if (!['sound', 'toggle', 'stamp', 'upgrade', 'study', 'fund', 'advance'].includes(a)) chime(365)
+  if (a === 'office') {
+    const position = modal.scrollTop
+    extra.handle(s, code, dialog, toast)
+    if (['pick', 'shift', 'balance', 'invest'].includes(v)) modal.scrollTop = position
+    if (['send', 'print', 'invest', 'law'].includes(v)) {
+      sound.knock('ink')
+      chime(659, 80)
+      if (moving())
+        modal
+          .querySelector('h2')
+          ?.animate(
+            [
+              { transform: 'translateY(-7px)', opacity: 0 },
+              { transform: 'translateY(2px)', offset: 0.7 },
+              {},
+            ],
+            { duration: 420 },
+          )
+    }
+    render()
+    save()
+    return
+  }
+  if (a === 'commission') {
+    if (m.choices(s).includes(i)) reviewRetirement(i)
+    else dialog('Commissions', extra.list(s, commission), 'Retirement · personnel')
+    return
+  }
   if (a === 'file') {
     const position = modal.scrollTop
     const dismiss = fileAction(s, code, dialog, toast)
@@ -845,7 +898,7 @@ function action(code) {
     const o = s[v]
     dialog(
       'Office policy',
-      `<p>${v === 'desk' ? m.directives[s.post] : 'Your main office keeps its current policy.'}</p>` +
+      `<p>${v === 'desk' ? (s.post === 5 && s.service.patents[5] ? 'Solar alignment is guaranteed.' : m.directives[s.post]) : 'Your main office keeps its current policy.'}</p>` +
         m.policies
           .map((p, k) => {
             const draft = { ...o, policy: k },
@@ -954,6 +1007,9 @@ function action(code) {
               'sub wide',
             )
           : '') +
+        (next && m.choices(s).length
+          ? btn('retire', 'Compare retirement · ' + d.commissions[m.choices(s)[0]][0], 'sub wide')
+          : '') +
         (next ? btn('tab-research', 'Invest funds before transfer', 'sub wide') : '') +
         btn('close', 'Back to work', 'sub wide'),
       'Personnel file',
@@ -965,7 +1021,9 @@ function action(code) {
     toast('Promoted to ' + m.posts[s.post][1] + '!')
   }
   if (a === 'retire') {
-    if (['ok', 'hard'].includes(v) && m.retire(s, v === 'hard')) {
+    if (['ok', 'hard'].includes(v) && commission === undefined && m.choices(s).length)
+      return reviewRetirement()
+    if (['ok', 'hard'].includes(v) && m.retire(s, v === 'hard', commission)) {
       navigate('desk')
       feel.promotion(sound)
       toast('A new career begins.')
@@ -984,7 +1042,7 @@ function action(code) {
   if (a === 'bank')
     dialog(
       'Lost time · ' + time(s.bank),
-      `<p>Each ten minutes away recovers at least one minute of extra work, up to your offline limit. Spend it at current rates.</p>` +
+      `<p>Each ten minutes away recovers at least one minute of extra work, up to your offline limit. Spend it at current rates. ${m.timeFactor(s) > 1 ? 'Return ticket doubles the work.' : ''}</p>` +
         (s.bank >= 1
           ? ['desk', ...(s.job ? ['job'] : [])]
               .map((k) =>
@@ -993,7 +1051,11 @@ function action(code) {
                   'Use all on ' +
                     (k === 'job' ? 'contract' : 'office') +
                     ' · +' +
-                    fmt(k === 'desk' ? m.forecast(s, s.bank).n : s.bank * m.rates(s, s[k]).speed) +
+                    fmt(
+                      k === 'desk'
+                        ? m.forecast(s, s.bank * m.timeFactor(s)).n
+                        : s.bank * m.timeFactor(s) * m.rates(s, s[k]).speed,
+                    ) +
                     ' returns',
                   'primary wide',
                 ),
@@ -1010,13 +1072,24 @@ function action(code) {
   if (a === 'export' || a === 'backup') {
     const url = URL.createObjectURL(
         new Blob(
-          [a === 'backup' ? localStorage.getItem(key + '.before-casebook') : JSON.stringify(s)],
+          [
+            a === 'backup'
+              ? localStorage.getItem(
+                  key + (v === 'service' ? '.before-service' : '.before-casebook'),
+                )
+              : JSON.stringify(s),
+          ],
           { type: 'application/json' },
         ),
       ),
       link = document.createElement('a')
     link.href = url
-    link.download = a === 'backup' ? 'bureau-before-casebook.json' : 'bureau-record.json'
+    link.download =
+      a === 'backup'
+        ? v === 'service'
+          ? 'bureau-before-service.json'
+          : 'bureau-before-casebook.json'
+        : 'bureau-record.json'
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 5000)
   }
@@ -1041,6 +1114,7 @@ function action(code) {
 }
 
 function wake() {
+  const oldDays = s.service.future.stock[2]
   const t = m.tick(s)
   render()
   save()
@@ -1048,6 +1122,8 @@ function wake() {
     dialog(
       'While you were away',
       `<p>Your staff worked for ${time(t.dt)}${t.elapsed > t.dt ? ' (offline limit)' : ''}.</p><div class="receipt">+${fmt(t.n)} returns<br>+${money(t.pay)} in fees<br>+${time(t.gained)} lost time${t.ink >= 1 ? '<br>+' + fmt(t.ink) + ' postmarks' : ''}</div>
+  ${s.seals ? '<p>Missing Tomorrows · +' + fmt(s.service.future.stock[2] - oldDays, 2) + ' tomorrows' + (d.publishable(s) ? ' · ready to publish' : '') + '</p>' : ''}
+  ${s.post && !m.ready(s) && d.teams(s) ? '<p>Field teams ready · ' + d.teams(s) + '/3</p>' : ''}
   ${t.finished.map((i) => '<p><b>' + c.studies[i].name + '</b> proved · ' + (s.book.order === i ? 'in force' : 'filed') + '</p>').join('')}
   ${t.bypass >= 1 ? '<p>' + fmt(Math.floor(t.bypass)) + ' items skipped Claims.</p>' : ''}
   ${t.packed >= 1 ? '<p>' + fmt(Math.floor(t.packed)) + ' parcels saved.</p>' : ''}
@@ -1132,6 +1208,16 @@ try {
   if (raw) {
     try {
       s = validate(raw)
+      if (
+        !Object.hasOwn(JSON.parse(raw), 'service') &&
+        !localStorage.getItem(key + '.before-service')
+      ) {
+        try {
+          localStorage.setItem(key + '.before-service', raw)
+        } catch {
+          toast('Save backup unavailable. Export a copy in Settings.')
+        }
+      }
       if (
         !Object.hasOwn(JSON.parse(raw), 'book') &&
         !localStorage.getItem(key + '.before-casebook')

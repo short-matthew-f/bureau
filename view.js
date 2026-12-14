@@ -1,6 +1,7 @@
 import * as c from './precedents.js'
 import { priority, panel } from './casebook.js'
 export { priority }
+export { checkpoint } from './casebook.js'
 import * as m from './sim.js'
 import { games } from './cases.js'
 import { icon, bar, go, btn, time, money, fmt, badge, pad, amount } from './ui.js'
@@ -86,7 +87,8 @@ export function desk(s) {
  ${operations(s, o)}
  ${panel(s)}
  </div>
- <aside class="directive">${icon('stamp')} <b>Posting rule</b> ${m.directives[s.post]}</aside>
+ ${s.seals && s.service.future.loan ? btn('office-loan', icon('workflow', 16) + (s.service.future.loan === 1 ? 'Staff exchange · Desk −20% · Tomorrow +60%' : 'Staff exchange · Desk +40% · Tomorrow −25%'), 'link exchange') : ''}
+ <aside class="directive">${icon('stamp')} <b>Posting rule</b> ${s.post === 5 && s.service.patents[5] ? 'Sunlight accord · 75% speed bonus at all levels.' : m.directives[s.post]}</aside>
  <footer>${icon('paperclip', 17)} <b>Office memo</b> ${m.posts[s.post][3]}</footer>`
 }
 export function departments(s) {
@@ -135,7 +137,8 @@ export function researchView(s) {
    .join('')}</div></section>`,
     )
     .join('')}</div>
- <section class="paper pension"><div><h2>Voluntary retirement</h2><p>${m.award(s) ? 'Retire for ' + m.award(s) + ' merit.' : s.post ? 'Complete 600 Regional returns.' : 'Available after your first promotion.'} Careers completed · ${s.careers}</p></div>
+ <div class="booklinks">${btn('commission', icon('award') + 'Commissions · ' + s.service.patents.filter(Boolean).length + '/7', 'sub')}${s.seals ? btn('office-future', 'Missing Tomorrows', 'sub') : ''}</div>
+ <section class="paper pension"><div><h2>Voluntary retirement</h2><p>${m.award(s) ? 'Retire for ' + m.award(s) + ' merit.' : s.post ? 'Complete 600 Regional returns.' : 'Available after your first promotion.'} ${m.choices(s).length ? 'Choose a permanent commission. ' : ''}Careers completed · ${s.careers}</p></div>
  ${btn('retire', 'Review retirement' + go, 'primary', m.award(s) ? '' : 'disabled')}</section>
  <p class="aside"><b>Universal seals · ${s.seals} of 3</b> &nbsp; Retire after completing the Universal Bureau to earn a seal. Each adds 25% office speed. ${s.book.challenge ? 'Challenge · late quotas ×' + m.workload(s.seals) + '. Double final merit.' : 'Standard quotas. Choose a harder charter at retirement.'}</p>`
 }

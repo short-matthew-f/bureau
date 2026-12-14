@@ -1,3 +1,4 @@
+import * as service from './service.js'
 import * as c from './precedents.js'
 import { postOffice } from './mail.js'
 export const posts = [
@@ -109,6 +110,7 @@ export function fresh(now = Date.now()) {
     v: 1,
     taps: 0,
     book: c.book(),
+    service: service.state(),
     postal: postOffice(),
     stars: Array.from({ length: 10 }, () => []),
     at: now,
@@ -179,6 +181,9 @@ export function rates(s, o = s.desk) {
       (1 + s.contracts * 0.04) *
       (1 + totalWins(s) * 0.005) *
       (1 + specialty(s, 5) + s.seals * 0.25)
+  const aligned = Math.max(...o.l) - Math.min(...o.l) <= 1
+  const patents = s.service.patents
+  const customs = !temp && patents[3]
   const boost =
     post === 1
       ? 1 + 0.2 * Math.floor(Math.min(...o.l) / 3)
@@ -186,7 +191,7 @@ export function rates(s, o = s.desk) {
         ? 2 / 1.4
         : post === 4
           ? 1 + 0.25 * Math.floor(o.l[2] / 4)
-          : post === 5 && Math.max(...o.l) - Math.min(...o.l) <= 1
+          : post === 5 && (aligned || patents[5])
             ? 1.75
             : post === 6
               ? 1 + 0.02 * s.research.reduce((a, b) => a + b, 0)
@@ -194,16 +199,26 @@ export function rates(s, o = s.desk) {
   const caseBonus = temp ? 1 : 1 + 0.02 * b.best.reduce((a, n) => a + n, 0)
   const factor =
     mod *
-    (temp ? 1 : 1 + network(s) * 0.12) *
-    [1, 1.4, 0.75][o.policy] *
+    (temp ? 1 : 1 + network(s) * 0.12 + (patents[6] ? 0.36 : 0)) *
+    (temp
+      ? 1
+      : [1, 0.8, 1.4][s.service.future.loan] *
+        (1 + s.service.field.speed / 100) *
+        (1 + s.service.future.published * 0.03) *
+        (post !== 5 && patents[5] && aligned ? 1.3 : 1)) *
+    [1, 1.4, customs ? 1 : 0.75][o.policy] *
     boost *
     caseBonus *
     (post > 1 ? entry[1] : 1)
   const speed = base * factor
-  const ratio = temp ? (o.id === 6 ? [1 / 6, 1 / 12, 1 / 4][o.policy] : 0) : (entry?.[2] ?? 0)
+  const ratio = temp
+    ? o.id === 6
+      ? [1 / 6, 1 / 12, 1 / 4][o.policy]
+      : 0
+    : (entry?.[2] ?? 0) * (service.law(s, 5) ? 2 : 1)
   const fee =
     2 *
-    [1, 0.5, post === 3 ? 3 : 2][o.policy] *
+    [1, customs ? 1 : 0.5, post === 3 ? 3 : 2][o.policy] *
     (temp ? 1 : 1 + s.research[1] * 0.4 + specialty(s, 4)) *
     (post === 2 ? 1 + o.l[1] * 0.04 : 1)
   return {
@@ -220,7 +235,9 @@ export function rates(s, o = s.desk) {
 }
 export function quote(s, o, i) {
   const cost = Math.ceil(
-    (o === s.job ? 1 : 0.9 ** s.research[2] * (1 - specialty(s, 6))) *
+    (o === s.job
+      ? 1
+      : (service.law(s, 3) ? 0.5 : 1) * 0.9 ** s.research[2] * (1 - specialty(s, 6))) *
       [50, 75, 100][i] *
       1.85 ** (o.l[i] - 1),
   )
@@ -304,7 +321,12 @@ function work(s, o, seconds) {
   return { n, pay, service: isDesk ? s.book.progress - before : 0 }
 }
 export function draft(s) {
-  return { ...s, book: structuredClone(s.book), desk: { ...s.desk, l: [...s.desk.l] } }
+  return {
+    ...s,
+    service: structuredClone(s.service),
+    book: structuredClone(s.book),
+    desk: { ...s.desk, l: [...s.desk.l] },
+  }
 }
 export function forecast(s, seconds, change) {
   const f = draft(s)
@@ -357,9 +379,13 @@ export function tick(s, now = Date.now()) {
   s.postal.ink += ink
   const gained =
     elapsed >= 60
-      ? dt * 0.1 * (1 + s.perks[3] * 0.25 + specialty(s, 8)) * (s.post === 7 ? 2 : 1)
+      ? dt *
+        (service.law(s, 1) ? 0.2 : 0.1) *
+        (1 + s.perks[3] * 0.25 + specialty(s, 8)) *
+        (s.post === 7 ? 2 : 1)
       : 0
   s.bank += gained
+  service.shift(s, dt)
   if (s.job) work(s, s.job, dt)
   const b = s.book
   const before = [b.bypass, b.packed, ...b.files]
@@ -375,14 +401,17 @@ export function tick(s, now = Date.now()) {
     finished: [0, 1].filter((i) => c.known(b, i) && before[2 + i] !== b.files[i]),
   }
 }
+export const timeFactor = (s) => (s.service.patents[4] ? 2 : 1)
 export function spendTime(s, amount, o = s.desk) {
   const t = Math.min(s.bank, amount)
   if (!o || !(t > 0)) return
   s.bank -= t
-  return work(s, o, t)
+  return work(s, o, t * timeFactor(s))
 }
 function transfer(s, bonus = 0) {
   s.desk = office()
+  if (s.service.patents[1]) s.desk.l.fill(5)
+  s.service.field = service.field(s.service.patents[7])
   s.desk.cash = (s.desk.cash + 250 * s.perks[1]) * (1 + specialty(s, 7)) + bonus
   c.chapter(s)
 }
@@ -394,15 +423,20 @@ export function promote(s) {
   transfer(s, bonus)
   return true
 }
-export function retire(s, challenge = false) {
+export const choices = (s) => service.available(s, goal(s), target(s))
+export function retire(s, challenge = false, commission = choices(s)[0]) {
   const earned = award(s)
-  if (!earned) return false
+  if (!earned || (commission !== undefined && !choices(s).includes(commission))) return false
+  if (commission) s.service.patents[commission] = true
   const won = s.post === 7 && ready(s)
   s.medals += earned
   if (won) s.seals = Math.min(3, s.seals + 1)
+  if (won) service.produce(s, 3600 * (s.book.challenge ? 24 : 12))
   c.restart(s, earned, won, !!challenge && s.seals > 0)
   s.careers++
   s.research.fill(0)
+  if (s.service.patents[2]) s.research[0] = 3
+
   transfer(s)
   return true
 }
@@ -447,4 +481,23 @@ export function finish(s, i, won) {
   if (won) s.wins[i]++
   s.games[i] = null
   return rewards
+}
+
+export function dispatch(s, mask) {
+  const a = service.assignment(s, mask),
+    f = s.service.field
+  if (!a?.valid || !service.teams(s) || ready(s)) return false
+  // Teams do not generate fees. Cap work at the remaining quota to avoid grants.
+  const n = Math.min(Math.max(0, goal(s) - s.desk.done), (goal(s) * a.returns) / 200)
+  const q = Math.min(Math.max(0, target(s) - s.book.progress), (target(s) * a.service) / 200)
+  if (!n && !q && !a.speed && !a.seats) return false
+  s.desk.done += n
+  s.lifetime += n
+  s.book.progress += q
+  f.speed += a.speed
+  f.seats += a.seats
+  f.reserve--
+  f.round++
+  if (s.seals && s.service.patents[7] && s.post >= 6) service.produce(s, 3600)
+  return { n, q }
 }
