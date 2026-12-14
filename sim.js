@@ -1,3 +1,4 @@
+import { choice as lead } from './director.js'
 import * as special from './assignments.js'
 import * as orders from './orders.js'
 import * as personnel from './personnel.js'
@@ -181,7 +182,7 @@ export function rates(s, o = s.desk) {
     ? Math.min(...sizes) * 0.7 + sizes.reduce((a, b) => a + b) * 0.1
     : Math.min(...caps)
   const mod = temp
-    ? 1 + specialty(s, 3)
+    ? (1 + specialty(s, 3)) * (lead(s, 2) === 2 ? 2 : 1) * (service.law(s, 11) ? 3 : 1)
     : (1 + s.research[0] * 0.25) *
       (1 + s.perks[0] * 0.3) *
       (1 + s.contracts * 0.04) *
@@ -208,7 +209,8 @@ export function rates(s, o = s.desk) {
     (temp ? 1 : 1 + network(s) * 0.12 + (patents[6] ? 0.36 : 0)) *
     (temp
       ? 1
-      : [1, 0.8, 1.4][s.service.future.loan] *
+      : (lead(s, 1) === 2 ? 1.25 : 1) *
+        [1, 0.8, 1.4][s.service.future.loan] *
         (1 + s.service.field.speed / 100) *
         (1 + s.service.future.published * 0.03) *
         (post !== 5 && patents[5] && aligned ? 1.3 : 1)) *
@@ -224,6 +226,7 @@ export function rates(s, o = s.desk) {
     : (entry?.[2] ?? 0) * (service.law(s, 5) ? 2 : 1)
   const fee =
     2 *
+    (!temp && service.law(s, 9) ? 3 : 1) *
     [1, customs ? 1 : 0.5, post === 3 ? 3 : 2][o.policy] *
     (temp ? 1 : 1 + s.research[1] * 0.4 + specialty(s, 4)) *
     (post === 2 ? 1 + o.l[1] * 0.04 : 1)
@@ -428,6 +431,7 @@ export function tick(s, now = Date.now()) {
     elapsed >= 60
       ? dt *
         (service.law(s, 1) ? 0.2 : 0.1) *
+        (lead(s, 2) === 1 ? 1.5 : 1) *
         (1 + s.perks[3] * 0.25 + specialty(s, 8)) *
         (s.post === 7 ? 2 : 1)
       : 0

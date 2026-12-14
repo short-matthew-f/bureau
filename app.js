@@ -215,7 +215,8 @@ function toast(message) {
   el.classList.add('on')
   notice = setTimeout(() => el.classList.remove('on'), 2900)
 }
-let rollWarning = false
+let rollWarning = false,
+  preserveUnreadable = false
 function reviewFile() {
   personnel.review(s)
   const el = $('.personnel')
@@ -226,6 +227,7 @@ function reviewFile() {
 }
 function save() {
   reviewFile()
+  if (preserveUnreadable) return
   try {
     localStorage.setItem(key, JSON.stringify(s))
     if (vault.roll(s) === false && !rollWarning) {
@@ -1244,6 +1246,11 @@ function action(code) {
   }
   if (a === 'import') $('#file').click()
   if (a === 'restore' && preview) {
+    if (preserveUnreadable)
+      return dialog(
+        'Storage full',
+        '<p>Free space and reopen the Bureau to protect the unreadable record before restoring.</p>',
+      )
     if (!vault.checkpoint(1, s))
       return dialog(
         'Restore paused',
@@ -1385,8 +1392,30 @@ try {
         }
       }
     } catch {
-      localStorage.setItem(key + '.recovery.' + Date.now(), raw)
-      toast('Unreadable save. A recovery copy was kept in local storage.')
+      try {
+        localStorage.setItem(key + '.recovery.' + Date.now(), raw)
+      } catch {
+        preserveUnreadable = true
+        mutedError = true
+      }
+      const backup = vault.latest(validate)
+      if (backup) s = backup
+      dialog(
+        'Save recovery',
+        '<p>' +
+          (preserveUnreadable
+            ? 'Storage is full. Saving is paused to preserve the unreadable record. Free space and reopen the Bureau.'
+            : 'An unreadable record was set aside on this device.') +
+          '</p><p>' +
+          (backup
+            ? 'Loaded the latest valid checkpoint from ' +
+              new Date(backup.at).toLocaleString() +
+              '.'
+            : 'No usable local checkpoints found. Import an exported record to resume.') +
+          '</p>' +
+          btn('vault', 'Review copies', 'primary wide') +
+          btn('export', 'Export current record', 'sub wide'),
+      )
     }
   } else s.motion = !matchMedia('(prefers-reduced-motion: reduce)').matches
 } catch {

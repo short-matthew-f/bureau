@@ -46,6 +46,18 @@ export function roll(s) {
 }
 const summary = (s) =>
   `Career ${s.careers + 1} · ${posts[s.post][0]}<br>${fmt(Math.floor(s.lifetime))} returns · ${new Date(s.at).toLocaleString()}`
+export function latest(validate) {
+  let best = null
+  for (let i = 0; i < labels.length; i++) {
+    try {
+      const raw = get(i)
+      if (!raw) continue
+      const d = validate(raw)
+      if (!best || d.at > best.at) best = d
+    } catch {}
+  }
+  return best
+}
 export function show(s, validate, dialog) {
   const rows = []
   for (let i = 0; i < labels.length; i++) {

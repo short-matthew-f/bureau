@@ -30,7 +30,7 @@ function stats(s) {
     )
     .join('')
   return (
-    `<div class="fileLedger"><small>Returns / min · hourly samples</small><svg viewBox="0 0 360 82" role="img" aria-label="Recent peak ${fmt(max * 60)} per minute">${bars}</svg><div class="spread"><span>Gold · current office</span><b>${fmt(f.chart.at(-1)?.[2] * 60 || 0)} now</b></div></div>` +
+    `<div class="fileLedger"><small>Returns / min · recent samples</small><svg viewBox="0 0 360 82" role="img" aria-label="Recent peak ${fmt(max * 60)} per minute">${bars}</svg><div class="spread"><span>Gold · current office</span><b>${fmt(f.chart.at(-1)?.[2] * 60 || 0)} now</b></div></div>` +
     line('Lifetime returns', fmt(Math.floor(s.lifetime))) +
     line('Stamps', fmt(s.taps)) +
     line('Contracts filed', fmt(s.contracts)) +

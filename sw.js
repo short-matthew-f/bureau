@@ -1,4 +1,4 @@
-const release = '5.4.0'
+const release = '5.5.0'
 const version = 'bureau-v' + release
 const paths = [
   './',
@@ -17,6 +17,7 @@ const paths = [
   ...Array.from({ length: 12 }, (_, i) => 'art/cases/s' + i + '.webp'),
   'icons.js',
   'app.js',
+  'director.js',
   'assignments.js',
   'orders.js',
   'personnel.js',

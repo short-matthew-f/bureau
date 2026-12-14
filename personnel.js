@@ -6,7 +6,15 @@ export function file(s) {
     age: 0,
     first: [null, null],
     fast: Array(8).fill(null),
-    highest: s ? Math.max(s.post, ...s.book.history.map((h) => h[0]), s.seals ? 7 : 0) : 0,
+    highest: s
+      ? Math.max(
+          s.post,
+          ...s.book.history.map((h) => h[0]),
+          s.seals ? 7 : 0,
+          s.book.best.findLastIndex(Boolean),
+          s.service.patents.findLastIndex(Boolean),
+        )
+      : 0,
     away: 0,
     teams: 0,
     fees: 0,
@@ -37,9 +45,9 @@ export function restore(s) {
     !integer(p.highest, 7) ||
     !list(p.first, 2, optional) ||
     !list(p.fast, 8, optional) ||
-    !ids(p.events, 20) ||
-    !ids(p.earned, 200) ||
-    !ids(p.letters, 100) ||
+    !ids(p.events, 6) ||
+    !ids(p.earned, 134) ||
+    !ids(p.letters, notes.length) ||
     !integer(p.read, p.letters.length) ||
     !integer(p.ink, 2) ||
     !Array.isArray(p.chart) ||
@@ -68,7 +76,7 @@ export function track(s, goal, target, n, q, dt = 0, offline = false) {
   p.age += dt
   if (!before && p.first.every((x) => x !== null)) {
     if (!p.partial && s.post && Math.abs(p.first[0] - p.first[1]) <= 5) event(s, 1)
-    if (offline && s.post < 7) event(s, 4)
+    if (offline && s.post < 7 && (s.desk.done < goal || s.book.progress < target)) event(s, 4)
   }
 }
 export function transfer(s, complete) {
@@ -92,7 +100,12 @@ export function sample(s, rate) {
   const p = s.personnel,
     prev = p.chart.at(-1)
   p.peak = Math.max(p.peak, rate)
-  if (!prev || prev[1] !== s.post || s.at - prev[0] >= 3600000) {
+  if (
+    !prev ||
+    prev[1] !== s.post ||
+    Math.abs(rate - prev[2]) >= prev[2] * 0.05 ||
+    s.at - prev[0] >= 3600000
+  ) {
     p.chart.push([s.at, s.post, rate])
     if (p.chart.length > 36) p.chart.shift()
   } else prev[2] = rate
@@ -234,11 +247,11 @@ export function awards(s) {
     0,
     'Stacking chairs',
     Math.min(...s.desk.l),
-    [3, 10, 25, 50, 100],
+    [3, 6, 12, 18, 25],
     'levels at every station',
   )
   tiers(15, 0, 'Petty cash', s.desk.cash, [1000, 1e5, 1e7, 1e9], 'dollars on hand')
-  tiers(19, 0, 'On the clock', p.away, [3600, 43200, 86400, 604800], 'seconds worked away')
+  tiers(19, 0, 'On the clock', p.away / 3600, [1, 12, 24, 168], 'hours worked away')
   tiers(23, 0, 'Outside help', p.teams, [1, 10, 50, 100], 'field teams dispatched')
   ;[
     'Municipal',

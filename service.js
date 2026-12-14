@@ -1,5 +1,6 @@
 // Retirement commissions, field assignments and the Office of Missing Tomorrows.
 // All three run on the office clock, including a capped offline shift.
+import * as director from './director.js'
 export const commissions = [
   null,
   ['Flying squad', 'Open every posting with all stations at level 5.'],
@@ -57,6 +58,7 @@ export function restore(s) {
     sum(t.staff) !== clerks(t) ||
     !list(t.machines, 3, (x) => int(x, 8)) ||
     !list(t.stock, 3, (x) => typeof x === 'number' && x >= 0) ||
+    !director.valid(t) ||
     !int(t.law, Math.min(volumes.length, Math.floor(t.published / 4)))
   )
     throw Error('Invalid service record')
@@ -375,6 +377,58 @@ export const volumes = [
       'The pair leave hand in hand. We close the office for the afternoon.',
     ],
   ],
+  [
+    'The lunch register',
+    7,
+    1,
+    'Expense account',
+    'Triple return fees at the main office.',
+    [
+      'A table for one has been occupied since the first day of business.',
+      'The bread rolls are fresh. The waiter is a listed building.',
+      'Margaret has found an open tab in the budget for geological time.',
+      'We settle the bill in instalments of continental drift.',
+    ],
+  ],
+  [
+    'The ministry of small hours',
+    1,
+    8,
+    'Night edition',
+    'Double every press capacity while helping the desk.',
+    [
+      'A woman has reported a missing hour. It was the one she had to herself.',
+      'The hour has been working nights at a clock factory.',
+      'It would like to go home but the last bus leaves at midnight.',
+      'We move midnight to the next stop. She has time for a chapter.',
+    ],
+  ],
+  [
+    'Platform zero',
+    4,
+    4,
+    'Express service',
+    'Triple contract speed.',
+    [
+      'The train to nowhere has arrived. Passengers are asked to remain hypothetical.',
+      'A little boy is waiting for a father who took the wrong tomorrow.',
+      'The timetable folds neatly down the middle. Two platforms touch.',
+      'They meet at the crease. We leave the map folded.',
+    ],
+  ],
+  [
+    'The long lunch',
+    3,
+    3,
+    'Lunch cover',
+    'Double all press capacity with at least three clerks at every stage.',
+    [
+      'We have recovered a Thursday with a suspiciously large lunch break.',
+      'The previous director is visible through the steam. He looks about twelve minutes older.',
+      'He has been holding a place for us. The glove has brought a spoon.',
+      'The soup of the day is yesterday’s. For once, we let it go.',
+    ],
+  ],
 ]
 export const clerks = (t) => 6 + Math.min(8, Math.floor(t.published / 4))
 export function volume(t) {
@@ -388,7 +442,10 @@ export function volume(t) {
     lawName,
     benefit,
     text: story[t.published % 4],
-    cost: Math.round([4, 10, 18, 32][t.published % 4] * (1 + Math.min(32, index) ** 2 * 1.9)),
+    cost: Math.round(
+      [4, 10, 18, 32][t.published % 4] *
+        (1 + 1.9 * (Math.min(index, 5) ** 2 + 3 * Math.min(6, Math.max(0, index - 5)))),
+    ),
   }
 }
 export function capacity(s, staff = s.service.future.staff) {
@@ -398,7 +455,9 @@ export function capacity(s, staff = s.service.future.staff) {
       n *
       [12, 4, 1][i] *
       (1 + t.machines[i] * 0.5) *
+      director.factor(s, staff, i) *
       (law(s, 6 + i) ? 2 : 1) *
+      ((law(s, 10) && t.loan === 2) || (law(s, 12) && Math.min(...staff) >= 3) ? 2 : 1) *
       (1 + 0.1 * s.seals) *
       [1, 1.6, 0.75][t.loan],
   )

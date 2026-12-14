@@ -109,12 +109,12 @@
   padding: 6px;
 }
 body[data-ink='1'] .stampbtn,
-.inkset button:nth-child(2) {
+.inkset button[data-a='records-ink-1'] {
   background: #224f87;
   color: white;
 }
 body[data-ink='2'] .stampbtn,
-.inkset button:nth-child(3) {
+.inkset button[data-a='records-ink-2'] {
   background: #843048;
   color: white;
 }

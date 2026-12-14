@@ -1,8 +1,47 @@
-# Bureau of Lost & Found · 5.1
+# Bureau of Lost & Found · 5.5
 
 [Open the Bureau](https://short-matthew-f.github.io/bureau/)
 
 The same left glove has requested a monthly rail pass. The Bureau has opened an investigation.
+
+## New in 5.2 through 5.5
+
+Your desk still follows one posting at a time. Try the ID card beside the speaker. Margaret in Accounting has a question about the glove.
+
+### 5.2 · Personnel
+
+The gold dot on the ID card means you have unread correspondence. Open the file to see your title, 22 possible letters, 134 commendations, recovered objects and the last twelve retirements. Check the service record for recent production rates and fastest times to meet both quotas. Each full posting records a time on transfer. An existing posting already in progress cannot earn a speed record or a stamp-free citation. Older saves receive credit wherever the existing records support it. Earn 12 and 40 commendations to change your stamp ink.
+
+**Settings → Save protection** keeps three rolling copies, a pre-retirement checkpoint, a copy from before the most recent restore and the original pre-5.2 record when available. Rolling copies are taken on save at least 30 minutes apart. Restoring replaces progress. Review both records first. If the current save is damaged, the Bureau tries the latest valid checkpoint and retains the damaged record when storage permits.
+
+Copies in the browser disappear if you clear site data. Export a file before changing devices. Browsers with writable file access can link a JSON file in a folder your device syncs. Reconnect each session, use **Sync now** before leaving and let the folder finish syncing before playing elsewhere. The Bureau checks for changes before each write and pauses if it detects a different file. It cannot merge simultaneous play. Browsers without this feature can export and import through Files or Drive.
+
+### 5.3 · Delegation
+
+Open **Research → Delegation**. Orders start off and persist across careers. They run every ten minutes of office time, including offline. Spending Lost Time does not advance this clock.
+
+- Regional unlocks a reserve for 30% of current funds and future fees. It limits automatic spending. You can spend it manually.
+- National unlocks equipment purchases for a gain of at least 5% in returns per minute. Previous retirees can use both rules immediately.
+- Solar unlocks alignment. Let it repair uneven stations or combine it with equipment orders. The Sunlight accord already guarantees Solar power.
+- File two contracts to select which bottlenecks to accept. The first matching offer starts when the contract desk is empty. Withdrawal disables acceptance. Filing, promotion and retirement stay manual.
+
+### 5.4 · Special assignments
+
+Open **Contracts → Special assignments**. The spotlight moves every three days. No file expires. Switch freely to pause one office and resume another. One special office works alongside a regular contract, earns independent funding every ten seconds and survives retirement.
+
+| Assignment | Decision |
+| --- | --- |
+| The Great Sock Reunification | Balance the looms or use surplus socks to catch up on one side. |
+| The Department of Things That Haven’t Been Lost Yet | Build a forecast reserve, then intercept losses before the predictions fill the cabinet. |
+| The International Exchange of Misplaced Identities | Choose where to trade your statements and seals. |
+| The Emergency Recall of Thursday | Choose a day length to fit spare hours and permits. |
+| The Bureau of Bureaucratic Redundancy Bureau | Balance both desks for triplicate copies or concentrate on one lead desk. |
+
+Each filing awards 15 minutes of Lost Time and a keepsake. Silver doubles the first quota, Gold quadruples it and further replays stay at Gold.
+
+### 5.5 · The missing director
+
+Look in **Missing Tomorrows** after 8, 16, 24 and 32 publications. Choose a lead at each stage. Try different combinations to change production, contracts, the night shift or staffing. You can switch at any time. Publish 48 days and follow all four leads to read the epilogue. The last four volumes introduce new laws. Reprint prices stay within the final volume’s range.
 
 ## Start at your desk
 
@@ -59,10 +98,10 @@ Open **Research → Commissions** or compare retirement at a promotion. Reach a 
 
 ## The Office of Missing Tomorrows
 
-Retire with a Universal seal to open **Missing Tomorrows** on the desk and under Research. The universe has come back a few days short. Recover them over eight volumes of four publications each. After the eighth volume you can continue with reprints.
+Retire with a Universal seal to open **Missing Tomorrows** on the desk and under Research. The universe has come back a few days short. Recover them over twelve volumes of four publications each. After the twelfth volume you can continue with reprints.
 
 - Clerks make drafts. Other clerks turn drafts into histories, then histories into tomorrows. Each volume changes the recipe. Tap a staffed row and then its destination to move a clerk. **Balance** finds the highest sustainable production rate. A large stockpile may make a different arrangement faster for the next publication.
-- **Machinery** consumes stock to improve capacity permanently. Publishing consumes tomorrows and adds three percentage points to the office speed bonus. Finish each original volume to hire a clerk and unlock a law. One law can apply at a time.
+- **Machinery** consumes stock to improve capacity permanently. Publishing consumes tomorrows and adds three percentage points to the office speed bonus. Each of the twelve volumes unlocks a law. The first eight also add a clerk. One law can apply at a time.
 - **Staff exchange** lets either office lend capacity to the other. The arrangement stays active through retirement and offline work. Return to Independent to cancel it.
 - Staff work up to your normal offline limit. The press keeps all progress across careers. Each Universal retirement also runs the press for 12 hours, or 24 hours for a completed Challenge career.
 

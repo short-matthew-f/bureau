@@ -1,3 +1,4 @@
+import * as director from './director.js'
 import * as d from './service.js'
 import * as m from './sim.js'
 import * as c from './precedents.js'
@@ -295,8 +296,12 @@ function press(s, dialog, from = -1) {
         !ready,
       ) +
       '<p class="fine">' +
-      (t.published % 4 === 3 && t.published < 32
-        ? 'Finish the volume for a clerk and the ' + v.lawName + ' law. '
+      (t.published % 4 === 3 && t.published < d.volumes.length * 4
+        ? 'Finish the volume for ' +
+          (t.published < 32 ? 'a clerk and ' : '') +
+          'the ' +
+          v.lawName +
+          ' law. '
         : '') +
       'Published ' +
       t.published +
@@ -318,10 +323,11 @@ function press(s, dialog, from = -1) {
       act('machines', 'Machinery') +
       act('laws', 'Laws · ' + (t.law ? d.volumes[t.law - 1][3] : 'None')) +
       '</div>' +
+      director.link(t) +
       act('loan', 'Staff exchange · ' + ['Independent', 'Help Tomorrow', 'Help the desk'][t.loan]) +
       '<details class="fine"><summary>How the office works</summary><p>The universe was returned with several days missing. Turn drafts into histories, then histories into tomorrows. Each volume changes the recipe. Reassign staff to spend stockpiles or build machinery. Balance maximizes long-run output.</p><p>All work and inventory survive retirement. Every Universal finish grants 12 hours of production, or 24 on Challenge. Your seals each add 10% capacity.</p></details></div>',
     'Missing Tomorrows · ' +
-      (v.index >= 8 ? 'R' : 'V') +
+      (v.index >= d.volumes.length ? 'R' : 'V') +
       pad(v.index + 1) +
       ' · ' +
       ((t.published % 4) + 1) +
@@ -394,6 +400,10 @@ export function handle(s, code, dialog, toast) {
   const [, op, arg, prior] = code.split('-'),
     i = Number(arg),
     t = s.service.future
+  if (s.seals && director.available(t) && (op === 'trail' || op === 'lead')) {
+    if (op === 'lead') director.choose(s, i, Number(prior))
+    return director.show(s, dialog, i)
+  }
   if (op === 'field' || op === 'pick') return packet(s, i || 0, dialog)
   if (op === 'send') {
     const result = m.dispatch(s, i)
@@ -467,7 +477,7 @@ export function handle(s, code, dialog, toast) {
   if (op === 'print') {
     const v = d.volume(t)
     if (d.publish(s)) {
-      const complete = t.published % 4 === 0 && t.published <= 32
+      const complete = t.published % 4 === 0 && t.published <= d.volumes.length * 4
       return dialog(
         complete ? 'Volume complete' : 'Tomorrow restored',
         tag(v.text) +
@@ -477,19 +487,26 @@ export function handle(s, code, dialog, toast) {
           3 * t.published +
           '%.</p>' +
           (complete
-            ? '<p>A new clerk joined Drafts. You can now enact <b>' +
+            ? '<p>' +
+              (t.published <= 32 ? 'A new clerk joined Drafts. ' : '') +
+              'You can now enact <b>' +
               v.lawName +
               '</b>. ' +
               v.benefit +
               '</p>' +
               act('law-' + (v.index + 1), 'Enact ' + v.lawName, true)
             : '') +
-          act('future', t.published === 32 ? 'Begin reprints' : 'Read the next claim', !complete),
+          director.link(t) +
+          act(
+            'future',
+            t.published === d.volumes.length * 4 ? 'Begin reprints' : 'Read the next claim',
+            !complete,
+          ),
         'Office of Missing Tomorrows',
       )
     }
   }
-  if (op === 'law' && i >= 1 && i <= 8 && t.published >= 4 * i) t.law = i
+  if (op === 'law' && i >= 1 && i <= d.volumes.length && t.published >= 4 * i) t.law = i
   if (op === 'laws') return laws(s, dialog)
   if (op === 'invest' && d.invest(s, i)) toast('Machinery upgraded.')
   if (op === 'machines' || op === 'invest') return machines(s, dialog)
