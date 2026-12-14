@@ -1,0 +1,6 @@
+{
+"name":"Bureau of Lost & Found · Blueprint","short_name":"Blueprint",
+"id":"./","scope":"./","start_url":"./","display":"standalone","orientation":"any",
+"theme_color":"#092943","background_color":"#092943",
+"icons":[{"src":"../icon-192.png","sizes":"192x192","type":"image/png"},{"src":"../icon-512.png","sizes":"512x512","type":"image/png"}]
+}

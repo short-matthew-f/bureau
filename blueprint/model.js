@@ -1,0 +1,439 @@
+import { postOffice } from '../mail.js'
+import { timetable, service } from '../rail.js'
+
+export const key = 'bureau.blueprint.1'
+export const rooms = [
+  'Card index',
+  'Claims press',
+  'Mail chute',
+  'Railway office',
+  'Research lab',
+  'Historical returns',
+]
+export const short = ['Index', 'Press', 'Mail', 'Railway', 'Lab', 'History']
+export const intro = [
+  [
+    3,
+    3,
+    'Matching tags',
+    'We keep looking up the same people.',
+    'Tag each claim. The index will identify every owner from now on.',
+  ],
+  [
+    6,
+    3,
+    'Stamping clerk',
+    'One stamp. Two hands.',
+    'Hire a clerk to stamp every matched claim. You handle dispatch.',
+  ],
+  [
+    10,
+    4,
+    'Mail chute',
+    'The outbox is full.',
+    'Finish the line. The office will return four items a minute, even while you’re away.',
+  ],
+]
+// Each row is a socket. Funding it once buys the right to switch its fitting.
+export const trees = [
+  [
+    [
+      ['Card carousel', '14 IDs/min', 'Raise intake from 8 to 14 items per minute.'],
+      ['Fine print', '+$0.50/item', 'Keep 8 identifications per minute and collect a tracing fee.'],
+    ],
+    [
+      ['Central registry', '×2 intake', 'Duplicate the index in a second town.'],
+      [
+        'Family files',
+        '×1.5 fees',
+        'Identify the relatives of missing objects and collect a family fee.',
+      ],
+    ],
+  ],
+  [
+    [
+      [
+        'Twin feed',
+        '8 stamps/min',
+        'Stamp eight claims per minute. The slowest station sets the final rate.',
+      ],
+      [
+        'Value scanner',
+        '$3 per item',
+        'Appraise each find. Three claims per minute, triple the base fee.',
+      ],
+    ],
+    [
+      ['Power press', '×2 stamps', 'Double stamping capacity with a second piston.'],
+      ['Audit desk', '×1.75 fees', 'Bill for an extraordinarily thorough paper trail.'],
+    ],
+  ],
+  [
+    [
+      [
+        'Second chute',
+        '12 parcels/min',
+        'Add another pneumatic tube and double the six-parcel limit.',
+      ],
+      [
+        'Registered mail',
+        '+$1 per item',
+        'Keep the six-parcel limit and charge for proof of delivery.',
+      ],
+    ],
+    [
+      ['Sorting loft', '×2 dispatch', 'A night crew works above the ceiling.'],
+      ['Express post', '×1.5 fees', 'The postmark guarantees it left before you sent it.'],
+    ],
+  ],
+  [
+    [
+      [
+        'Full trains',
+        '+50% returns',
+        'Wait for every seat. Return more items but only one in three makes its connection.',
+      ],
+      [
+        'Leave early',
+        'All connections',
+        'Give up the extra carriages. Every item makes its connection.',
+      ],
+    ],
+    [
+      ['Night freight', '×1.6 returns', 'Carry mail on the sleeper service.'],
+      ['Through tickets', '×2 links', 'Count the onward journey as a second connection.'],
+    ],
+  ],
+  [
+    [
+      [
+        'Predictive loss',
+        '×1.5 returns',
+        'Identify tomorrow’s lost items today. Applies to the entire Bureau.',
+      ],
+      ['Retroactive claims', '×2 fees', 'Charge for all the time the object spent missing.'],
+    ],
+    [
+      [
+        'Glove conservation',
+        '×2 returns',
+        'For every left glove there must be a right. Even if we have to make one.',
+      ],
+      [
+        'Night theories',
+        '24h offline',
+        'Extend the offline limit from 12 hours to 24 and add 50% to fees.',
+      ],
+    ],
+  ],
+  [
+    [
+      ['Archive lift', '×2 returns', 'Fetch a century’s paperwork in one trip.'],
+      ['Antiquities', '×3 fees', 'Calculate interest from the original date of loss.'],
+    ],
+    [
+      ['Time exchange', '×2 links', 'Route time itself through the station.'],
+      ['Lost property tax', '×2 fees', 'The past has been very late with its payments.'],
+    ],
+  ],
+]
+const prices = [
+  [35, 220],
+  [20, 150],
+  [28, 180],
+  [0, 300],
+  [110, 500],
+  [0, 950],
+]
+export const cashFor = (id, tier) => prices[id][tier]
+export function fresh(at = Date.now()) {
+  return {
+    v: 1,
+    at,
+    n: 0,
+    step: 0,
+    auto: 0,
+    cash: 0,
+    part: 0,
+    links: 0,
+    career: 0,
+    total: 0,
+    access: rooms.map(() => false),
+    fits: rooms.map(() => [-1, -1]),
+    trains: [],
+    study: null,
+    read: 0,
+    motion: true,
+    sound: true,
+    wins: Array(10).fill(0),
+    games: Array(10).fill(null),
+    stars: Array.from({ length: 10 }, () => []),
+    postal: postOffice(),
+  }
+}
+export function restore(raw) {
+  const s = JSON.parse(raw, (k, x) => {
+    if (
+      ['__proto__', 'constructor', 'prototype'].includes(k) ||
+      (typeof x === 'string' && /[<>"&]/.test(x))
+    )
+      throw Error()
+    return x
+  })
+  s.access ??= rooms.map(() => false)
+  const num = (x) => Number.isFinite(x) && x >= 0,
+    int = (x) => Number.isSafeInteger(x) && x >= 0
+  const list = (a, n, fn) => Array.isArray(a) && a.length === n && a.every(fn)
+  if (
+    !list(s.access, 6, (x) => typeof x === 'boolean') ||
+    s.v !== 1 ||
+    ![s.cash, s.links, s.part, s.at, s.postal.ink].every(num) ||
+    s.part >= 1 ||
+    ![s.n, s.career, s.total, s.auto, s.step, s.read].every(int) ||
+    s.auto > 3 ||
+    s.step > 2 ||
+    (s.auto < 3 && (s.step < s.auto || s.n > intro[s.auto][0])) ||
+    !list(
+      s.fits,
+      6,
+      (row) => list(row, 2, (x) => [-1, 0, 1].includes(x)) && (row[0] >= 0 || row[1] === -1),
+    ) ||
+    !Array.isArray(s.trains) ||
+    s.trains.length > 3 ||
+    !s.trains.every((v) => typeof v === 'boolean') ||
+    !list(s.wins, 10, int) ||
+    !list(s.games, 10, (g, i) => g === null || (g.id === i && g.level === s.wins[i])) ||
+    !list(s.stars, 10, Array.isArray) ||
+    !list(s.postal.ranks, 4, int) ||
+    (s.study &&
+      (!num(s.study.left) || ![0, 1].includes(s.study.option) || ![0, 1].includes(s.study.tier)))
+  )
+    throw Error('Invalid blueprint')
+  return s
+}
+export const due = (s) => s.auto < 3 && s.n === intro[s.auto][0]
+export const fitted = (s, i, tier = 0) => s.fits[i][tier] !== -1
+export const active = (s) => s.auto === 3
+export const limit = (s) => (s.fits[4][1] === 1 ? 24 : 12) * 3600
+export function visible(s, i) {
+  if (i < 3) return i < s.auto || (i === s.auto && due(s))
+  if (!active(s)) return false
+  if (i === 3) return s.n >= 60
+  if (i === 4) return fitted(s, 3) && [0, 1, 2].filter((j) => fitted(s, j)).length >= 2
+  return i === 5 && fitted(s, 4) && fitted(s, 0) && fitted(s, 2)
+}
+export const caseGates = [3, 3, 2, 3, 4, 0, 0, 2, 5, 5]
+export const department = (s, i) => active(s) && (s.access[caseGates[i]] || fitted(s, caseGates[i]))
+export const wins = (s) => s.wins.reduce((sum, n) => sum + n, 0)
+export function rates(s) {
+  const [a, b, c, d, e, f] = s.fits
+  const caps = [
+    (a[0] === 0 ? 14 : 8) * (a[1] === 0 ? 2 : 1),
+    [4, 8, 3][b[0] + 1] * (b[1] === 0 ? 2 : 1),
+    (c[0] === 0 ? 12 : 6) * (c[1] === 0 ? 2 : 1),
+  ]
+  const fee =
+    ((b[0] === 1 ? 3 : 1) + (a[0] === 1 ? 0.5 : 0) + (c[0] === 1 ? 1 : 0)) *
+    (a[1] === 1 ? 1.5 : 1) *
+    (b[1] === 1 ? 1.75 : 1) *
+    (c[1] === 1 ? 1.5 : 1) *
+    (e[0] === 1 ? 2 : 1) *
+    (e[1] === 1 ? 1.5 : 1) *
+    (f[0] === 1 ? 3 : 1) *
+    (f[1] === 1 ? 2 : 1)
+  const base = Math.min(...caps)
+  const schedule = s.trains.length === 3
+  const speed = active(s)
+    ? base *
+      (1 + 0.3 * s.career + 0.005 * wins(s)) *
+      (d[0] === 0 ? 1.5 : 1) *
+      (d[1] === 0 ? 1.6 : 1) *
+      (e[0] === 0 ? 1.5 : 1) *
+      (e[1] === 0 ? 2 : 1) *
+      (f[0] === 0 ? 2 : 1) *
+      (schedule ? 1.25 : 1)
+    : 0
+  const link = d[0] < 0 ? 0 : (d[0] === 0 ? 1 / 3 : 1) * (d[1] === 1 ? 2 : 1) * (f[1] === 0 ? 2 : 1)
+  return { caps, fee, speed, income: speed * fee, link, tight: caps.indexOf(base) }
+}
+export function manual(s) {
+  if (active(s) || due(s)) return false
+  if (++s.step === 3) {
+    s.n++
+    s.cash++
+    s.total++
+    s.step = s.auto
+  }
+  return true
+}
+export function install(s) {
+  if (!due(s)) return false
+  const cost = intro[s.auto][1]
+  if (s.cash < cost) return false
+  s.cash -= cost
+  s.auto++
+  s.step = Math.min(s.auto, 2)
+  return true
+}
+export function requirement(s, id, tier) {
+  if (!active(s) || !visible(s, id)) return 'Continue the return line'
+  if (fitted(s, id, tier)) return ''
+  if (tier === 1) {
+    if (!fitted(s, id)) return 'Fit the first branch'
+    if (id < 3 && !fitted(s, 3)) return 'Open the railway'
+    if (id === 3 && s.trains.length < 3) return 'Certify the railway timetable'
+    if (id === 4 && s.links < 80) return 'Make 80 rail connections'
+    if (id === 5 && s.n < 450) return 'Return 450 items'
+  } else {
+    if (id === 1 && s.n < 30) return 'Reach 30 returns'
+    if ((id === 0 || id === 2) && !fitted(s, 1)) return 'Choose a press fitting'
+    if (id === 0 && s.n < 40) return 'Reach 40 returns'
+    if (id === 5 && s.links < 120) return 'Make 120 rail connections'
+  }
+  if (id === 4 && s.study) return 'Research in progress'
+  return ''
+}
+export function quote(s, id, tier, option) {
+  const owned = fitted(s, id, tier),
+    cost = owned ? 0 : cashFor(id, tier)
+  const next = { ...s, fits: s.fits.map((r) => r.slice()) }
+  next.fits[id][tier] = option
+  const rule = requirement(s, id, tier)
+  return {
+    cost,
+    rule,
+    owned,
+    now: rates(s),
+    next: rates(next),
+    ok: !rule && s.cash >= cost && s.fits[id][tier] !== option,
+  }
+}
+export function fit(s, id, tier, option) {
+  if (![0, 1].includes(option) || ![0, 1].includes(tier) || !trees[id]) return false
+  const p = quote(s, id, tier, option)
+  if (!p.ok) return false
+  s.cash -= p.cost
+  if (id === 4 && !p.owned) s.study = { tier, option, left: tier ? 180 : 90 }
+  else s.fits[id][tier] = option
+  return true
+}
+function credit(s, n, r) {
+  s.n += n
+  s.total += n
+  s.cash += n * r.fee
+  s.links += n * r.link
+}
+export function assist(s) {
+  if (!active(s)) return false
+  credit(s, 1, rates(s))
+  return true
+}
+export function tick(s, now = Date.now()) {
+  const elapsed = Math.max(0, (now - s.at) / 1000),
+    before = { ...s }
+  s.at = Math.max(now, s.at)
+  let remaining = Math.min(elapsed, limit(s))
+  const dt = remaining
+  if (active(s)) {
+    s.postal.ink += (dt * s.postal.ranks[0]) / 600
+    while (remaining > 0) {
+      const r = rates(s),
+        step = Math.min(remaining, s.study?.left ?? Infinity)
+      const amount = s.part + (step * r.speed) / 60
+      const count = Math.floor(amount + 1e-9)
+      credit(s, count, r)
+      s.part = Math.max(0, amount - count)
+      remaining -= step
+      if (s.study) {
+        s.study.left -= step
+        if (s.study.left <= 1e-9) {
+          const { tier, option } = s.study
+          s.fits[4][tier] = option
+          s.study = null
+        }
+      }
+    }
+  }
+  return {
+    elapsed,
+    dt,
+    n: s.n - before.n,
+    cash: s.cash - before.cash,
+    links: s.links - before.links,
+    discovery: !!before.study && !s.study,
+  }
+}
+export function completeCase(s, id, won) {
+  s.games[id] = null
+  if (!won) return
+  const r = rates(s),
+    count = Math.ceil(r.speed * 1.75)
+  credit(s, count, r)
+  s.wins[id]++
+  return { n: count, pay: count * r.fee }
+}
+export function train(s) {
+  const i = s.trains.length,
+    k = s.career + 1
+  if (!fitted(s, 3) || i >= 3) return null
+  const t = service(i, k),
+    full = timetable(i, true, k),
+    early = timetable(i, false, k)
+  return { ...t, full, early }
+}
+export function certify(s, wait) {
+  const t = train(s)
+  if (!t || wait !== t.full.connects) return false
+  s.trains.push(wait)
+  return true
+}
+export const target = (s) => 1000 * (s.career + 1)
+export const reformable = (s) => fitted(s, 5) && s.n >= target(s)
+export function reform(s) {
+  if (!reformable(s)) return false
+  s.access = s.access.map((seen, i) => seen || fitted(s, i))
+  Object.assign(s, {
+    auto: 3,
+    step: 2,
+    n: 30,
+    part: 0,
+    links: 0,
+    cash: 20,
+    career: s.career + 1,
+    fits: fresh().fits,
+    study: null,
+    trains: [],
+  })
+  return true
+}
+// One recommendation at a time. A proposed task never depends on a future purchase.
+export function priority(s) {
+  if (!active(s))
+    return {
+      id: s.auto,
+      title: due(s) ? intro[s.auto][2] : 'Return the next item',
+      action: due(s) ? 'install' : 'work',
+    }
+  if (!fitted(s, 1))
+    return s.n < 30
+      ? { id: 1, title: 'Reach 30 returns for a press fitting', action: 'help' }
+      : { id: 1, title: 'Choose a press fitting' }
+  if (s.n >= 60 && !fitted(s, 3)) return { id: 3, title: 'Open the railway' }
+  if (!fitted(s, 2) && s.fits[1][0] === 0) return { id: 2, title: 'Clear the mail bottleneck' }
+  if (!fitted(s, 0) && s.n >= 40) return { id: 0, title: 'Expand the card index' }
+  if (!fitted(s, 2)) return { id: 2, title: 'Choose a mail fitting' }
+  if (!fitted(s, 3)) return { id: 1, title: 'Return 60 items for the railway', action: 'help' }
+  if (!s.study && !fitted(s, 4)) return { id: 4, title: 'Begin Bureau research' }
+  if (train(s)) return { id: 3, title: 'Certify the railway timetable', action: 'train' }
+  if (visible(s, 5) && !fitted(s, 5) && s.links >= 120)
+    return { id: 5, title: 'Recover the missing century' }
+  if (reformable(s)) return { id: 5, title: 'Review Bureau reform', action: 'reform' }
+  const r = rates(s)
+  for (const id of [...new Set([r.tight, 4, 3, 1, 0, 2, 5])]) {
+    if (!requirement(s, id, 1) && !fitted(s, id, 1))
+      return { id, tier: 1, title: 'Expand ' + rooms[id] }
+  }
+  if (s.study) return { id: 4, title: 'Research in progress', action: 'study' }
+  if (!fitted(s, 5)) return { id: 3, title: 'Make 120 rail connections', action: 'help' }
+  return { id: 5, title: 'Reach ' + target(s) + ' returns for reform', action: 'help' }
+}

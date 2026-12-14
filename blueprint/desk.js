@@ -1,0 +1,813 @@
+import * as m from './model.js'
+import { makeMap } from './map.js'
+import { property, drawItem } from './property.js'
+import { departments } from './departments.js'
+import { games } from '../cases.js'
+import { icon, fmt, money, time, pad } from '../ui.js'
+import { audio, moving, animate } from '../motion.js'
+const $ = (id) => document.getElementById(id)
+const modal = $('modal')
+const verbs = ['Identify', 'Stamp', 'Dispatch'],
+  symbols = ['scan-line', 'stamp', 'send']
+const icons = ['files', 'stamp', 'mail', 'route', 'flask-conical', 'clock-arrow-up']
+const notes = [
+  'Welcome to the lost property desk. We have one employee. It’s you.',
+  'The glove has been returned. We’ve authorized a fee of $1 per item.',
+  'The office can now identify owners. The labels insist on being alphabetized.',
+  'The clerk arrived at nine. The stamp arrived at nine fifteen. Neither accepts responsibility.',
+  'Your first return line is running. The post office would appreciate a little warning next time.',
+  'You have filled the only spare socket. Both fittings are yours. Change them whenever you like.',
+  'A passenger has mislaid a connection. The train is still here. It’s the eight minutes that have gone.',
+  'Research has established that most things are generally where somebody put them.',
+  'The archive has returned a century to the wrong millennium. Please arrange collection.',
+]
+let broken = false,
+  notice,
+  hold = false,
+  lastAt = 0,
+  area = 1,
+  tree = false,
+  tier = 0,
+  pick = 0
+const s = load()
+function load() {
+  try {
+    const raw = localStorage.getItem(m.key)
+    if (raw) {
+      try {
+        return m.restore(raw)
+      } catch {
+        localStorage.setItem(m.key + '.damaged', raw)
+        const prior = localStorage.getItem(m.key + '.backup')
+        if (prior) {
+          toast('Recovered your last blueprint checkpoint.')
+          return m.restore(prior)
+        }
+        toast('Unreadable preview set aside.')
+      }
+    }
+  } catch {
+    broken = true
+  }
+  return m.fresh()
+}
+function save() {
+  try {
+    localStorage.setItem(m.key, JSON.stringify(s))
+  } catch {
+    if (!broken) toast('Storage unavailable. This session may not be saved.')
+    broken = true
+  }
+}
+function checkpoint() {
+  try {
+    localStorage.setItem(m.key + '.backup', JSON.stringify(s))
+  } catch {}
+}
+const sound = audio(() => s.sound)
+const statuses = () => [
+  true,
+  s.total >= 1,
+  s.auto >= 1,
+  s.auto >= 2,
+  m.active(s),
+  m.fitted(s, 1),
+  s.n >= 60,
+  m.fitted(s, 4),
+  m.fitted(s, 5),
+]
+function toast(msg) {
+  clearTimeout(notice)
+  $('toast').textContent = msg
+  $('toast').classList.add('on')
+  notice = setTimeout(() => $('toast').classList.remove('on'), 3100)
+}
+function dialog(title, body, tag = 'Municipal office') {
+  modal.innerHTML = `<div class="spread"><small>${tag}</small><button data-do="close" class="link" aria-label="Close">${icon('x')}</button></div><h2 id="modal-title">${title}</h2>${body}`
+  if (!modal.open) modal.showModal()
+  modal.scrollTop = 0
+}
+const button = (cmd, title, main = false, id = '') =>
+  `<button class="${main ? 'primary' : 'sub'} wide spread" data-do="${cmd}" data-id="${id}">${title}${icon('chevron-right', 16)}</button>`
+const row = (a, b) => `<div class="planline"><span>${a}</span><b>${b}</b></div>`
+const map = makeMap(s, $('plan'), (i, plans, instant, pan) => focus(i, plans, instant, pan), file)
+const cases = departments(s, {
+  save,
+  sound,
+  dialog,
+  toast,
+  tick: () => advance(),
+  leave: () => {
+    render()
+    if (m.active(s)) map.fly(area, tree, true)
+  },
+})
+function changeMotion() {
+  document.body.classList.toggle('still', !s.motion)
+}
+changeMotion()
+function advance() {
+  const r = m.tick(s)
+  if (m.active(s)) $('meters').style.setProperty('--returned', s.part * 100 + '%')
+  if (!cases.playing && r.n && r.elapsed < 4 && !map.moving) map.send()
+  if (r.discovery) {
+    sound.chime(880)
+    toast('Research complete. The ruling is now in force.')
+  }
+  return r
+}
+function focus(i, plans = false, instant = false, pan = false, level) {
+  if (!m.active(s)) {
+    if (!m.due(s)) return
+    i = s.auto
+    plans = true
+  }
+  if (i !== -1 && !m.visible(s, i)) return
+  if (i !== area || tree !== plans || level != null) {
+    tier =
+      level ?? (i >= 0 && m.fitted(s, i) && !m.requirement(s, i, 1) && !m.fitted(s, i, 1) ? 1 : 0)
+    pick = i < 0 ? 0 : Math.max(0, s.fits[i][tier])
+  }
+  area = i
+  tree = plans && i >= 0
+  render()
+  if (pan) map.focus(area, tree)
+  else map.fly(area, tree, instant)
+}
+function slip(tag, title, copy, main, other = '', estimate = '', disabled = false) {
+  $('caption').textContent = tag
+  $('heading').textContent = title
+  $('copy').textContent = copy
+  $('primary').innerHTML = main
+  $('primary').disabled = disabled
+  $('secondary').hidden = !other
+  $('secondary').innerHTML = other
+  $('estimate').hidden = !estimate
+  $('estimate').innerHTML = estimate
+}
+function manual() {
+  const [name, text, owner, address] = property(s.n)
+  $('serial').textContent = 'Object ' + String(s.n + 1).padStart(3, '0')
+  $('object').setAttribute('aria-label', name)
+  drawItem($('object'), s)
+  $('flow').innerHTML = verbs
+    .map((name, i) => {
+      const state = i < s.auto ? 'auto' : s.step === i ? 'now' : ''
+      return `<div class="${state}">${icon(symbols[i])}${name}<span class="code">${i < s.auto ? 'Auto' : s.step === i ? 'You' : i < s.step ? 'Done' : 'Pending'}</span></div>`
+    })
+    .join('')
+  $('seal').hidden = s.step !== 2
+  if (s.step === 2 && moving())
+    animate(
+      $('seal'),
+      [
+        { transform: 'translate(-50%,-50%) rotate(-9deg) scale(1.65)', opacity: 0.2 },
+        { transform: 'translate(-50%,-50%) rotate(-9deg) scale(.92)', offset: 0.6 },
+        {},
+      ],
+      490,
+    )
+  const copy =
+    s.step === 0
+      ? text
+      : s.step === 1
+        ? s.auto
+          ? text + ' Matched to ' + owner + '.'
+          : owner + ' filed a matching claim. Stamp the form to authorize the return.'
+        : (s.auto === 2 ? text + ' ' : 'Address verified. ') +
+          'Send to ' +
+          owner +
+          ' at ' +
+          address +
+          '.'
+  slip(
+    ['Intake · found property', 'Claimant identified', 'Approved for dispatch'][s.step],
+    name,
+    copy,
+    icon(symbols[s.step]) + ['Identify owner', 'Stamp claim', 'Dispatch parcel'][s.step],
+  )
+  $('goal').innerHTML =
+    s.n === 1
+      ? 'Margaret · $1 per item returned'
+      : s.n
+        ? 'Correspondence · ' + s.n + ' returned'
+        : ''
+}
+function updateMeters() {
+  const r = m.rates(s)
+  $('number').textContent = fmt(s.n)
+  $('funds').textContent = money(s.cash)
+  $('speed').textContent = fmt(r.speed) + '/min'
+  $('income').textContent = '$' + fmt(r.income) + '/min'
+  $('office').textContent = s.career ? 'Municipal Office · ' + (s.career + 1) : 'Municipal Office'
+}
+function nav() {
+  const ids = [-1, ...m.rooms.map((_, i) => i).filter((i) => m.visible(s, i))]
+  const key = ids.join() + '_' + area
+  if ($('places').dataset.state !== key) {
+    $('places').dataset.state = key
+    $('places').innerHTML = ids
+      .map(
+        (i) =>
+          `<button data-do="goto" data-id="${i}" ${i === area ? 'aria-current="location"' : ''}>${icon(i === -1 ? 'map' : icons[i], 17)}${i === -1 ? 'Plan' : m.short[i]}</button>`,
+      )
+      .join('')
+  }
+  $('cases').hidden = !m.caseGates.some((_, i) => m.department(s, i))
+  $('cases').innerHTML = icon('folders', 16) + ' Cases'
+  $('goal').innerHTML = icon('arrow-up-right', 17) + m.priority(s).title
+  $('plate').innerHTML =
+    area < 0
+      ? 'M–01 · Plan'
+      : '<b>' +
+        pad(area + 1) +
+        (tree ? '–B' : '') +
+        '</b> ' +
+        m.short[area] +
+        (tree ? ' plans' : '')
+}
+function shownTier() {
+  return (
+    m.fitted(s, area) &&
+    (!m.requirement(s, area, 1) || m.fitted(s, area, 1) || (s.study && area === 4))
+  )
+}
+function branch() {
+  const id = area,
+    options = m.trees[id][tier],
+    choice = s.fits[id][tier],
+    current = choice === pick
+  const estimate = m.quote(s, id, tier, pick)
+  const { cost, rule, now, next } = estimate
+  for (const [k, chip] of [...$('nodes').children].entries()) {
+    chip.classList.toggle('owned', choice === k)
+    chip.setAttribute('aria-pressed', String(k === pick))
+    const html =
+      options[k][0] +
+      '<span>' +
+      (choice === k
+        ? '✓ Installed'
+        : s.study && id === 4 && s.study.tier === tier && s.study.option === k
+          ? 'Studying'
+          : options[k][1]) +
+      '</span>'
+    if (chip.innerHTML !== html) chip.innerHTML = html
+  }
+  const [title, , desc] = options[pick]
+  const studying = s.study && id === 4 && s.study.tier === tier
+  const label = studying
+    ? 'Studying · ' + time(Math.ceil(s.study.left))
+    : current
+      ? 'Installed'
+      : rule
+        ? 'Locked'
+        : estimate.owned
+          ? 'Switch · Free'
+          : (id === 4 ? 'Study' : cost ? 'Install' : 'Authorize') + (cost ? ' · $' + cost : '')
+  const cashWait = cost > s.cash ? Math.ceil(((cost - s.cash) / now.income) * 60) : 0
+  const sub =
+    rule ||
+    (!current && cashWait
+      ? 'Ready in ' + time(cashWait)
+      : current
+        ? 'Installed · Switch freely'
+        : estimate.owned
+          ? 'Change fitting · No cost'
+          : id === 4
+            ? tier
+              ? '3 min study'
+              : '90s study'
+            : 'Fund once · Switch freely')
+  const delta = `<span>${fmt(now.speed)} → <b>${fmt(next.speed)}/min</b></span><span>$${fmt(now.income)} → <b>$${fmt(next.income)}/min</b></span>`
+  const extra =
+    id === 3
+      ? ' ' + fmt(next.speed * next.link) + ' connections/min.'
+      : id === 1 && pick === 0 && tier === 0 && next.tight === 2
+        ? ' Mail can send ' + next.caps[2] + '/min.'
+        : ''
+  const alt = shownTier() ? (tier ? 'First fitting' : 'Next fitting') : 'Back'
+  slip(
+    sub,
+    title,
+    current
+      ? id === 1 && pick === 0 && !tier && next.tight === 2
+        ? 'The chute is full. Add a second chute to send all eight items.'
+        : desc
+      : desc + extra,
+    label,
+    alt,
+    current ? '' : delta,
+    !estimate.ok,
+  )
+}
+function detail() {
+  const r = m.rates(s),
+    p = m.priority(s)
+  if (area === -1) {
+    slip(
+      'Municipal works · ' + s.n + ' returned',
+      'One connected office',
+      'Drag to explore, pinch to zoom or tap an area. Gold plans are ready to fund.',
+      icon('arrow-up-right', 18) + p.title,
+      'Rates',
+    )
+    return
+  }
+  if (tree) {
+    branch()
+    return
+  }
+  const open = m.fitted(s, area),
+    reason = m.requirement(s, area, 0)
+  const task = area === 3 && m.train(s)
+  const next = shownTier() ? 1 : 0
+  const name = m.rooms[area]
+  let desc = [
+    'Matching tags identify up to ' + r.caps[0] + ' owners a minute. Each match goes to the press.',
+    'The press stamps ' +
+      r.caps[1] +
+      ' claims a minute. You can file one more by hand at any time.',
+    'The chute sends ' +
+      r.caps[2] +
+      ' parcels a minute. ' +
+      (r.tight === 2 ? 'This is the slowest step.' : 'The office keeps working while you’re away.'),
+    open
+      ? fmt(Math.floor(s.links)) +
+        ' connections made. ' +
+        (task
+          ? 'Certify three departures for 25% more returns.'
+          : 'All three departures certified.')
+      : 'A passenger wants her lost eight minutes back. Choose how to run the trains.',
+    open
+      ? 'Research changes the whole Bureau. Switch between proven rulings freely.'
+      : 'Accounting has found a research grant inside an unclaimed umbrella.',
+    open
+      ? 'Recover a lost century. Reform the Bureau after ' + m.target(s) + ' returns.'
+      : 'The missing century can be retrieved with the index, mail and research teams.',
+  ][area]
+  const plans =
+    area === 2 && !m.fitted(s, 1)
+      ? 'Back to press'
+      : reason
+        ? 'View plans'
+        : next
+          ? 'New fitting'
+          : open
+            ? 'Change fitting'
+            : 'Open plans'
+  if (area === 4 && s.study)
+    desc =
+      'Research in progress · ' +
+      time(Math.ceil(s.study.left)) +
+      ' remaining. Work continues while you’re away.'
+  const reform = area === 5 && m.reformable(s)
+  slip(
+    area < 3
+      ? (r.tight === area ? 'Sets the pace' : 'In service') +
+          ' · ' +
+          r.caps[area] +
+          '/min before bonuses'
+      : open
+        ? 'In service'
+        : reason || 'Proposed',
+    name,
+    desc,
+    task
+      ? 'Check timetable'
+      : reform
+        ? 'Review reform'
+        : area === 1 && !open && s.n < 30
+          ? 'Stamp & follow'
+          : plans,
+    task || reform
+      ? plans
+      : area === 1
+        ? !open && s.n < 30
+          ? 'Plans'
+          : 'Stamp & follow'
+        : 'Rates',
+  )
+}
+function render() {
+  updateMeters()
+  const auto = m.active(s),
+    due = m.due(s)
+  $('works').classList.toggle('line', auto)
+  $('manual').hidden = auto || due
+  $('sheet').hidden = !auto && !due
+  $('meters').hidden = !auto
+  $('places').hidden = !auto
+  $('zoom').hidden = !auto
+  $('footer').hidden = due || (!auto && !s.n)
+  if (!auto) {
+    $('cases').hidden = true
+    if (!due) {
+      manual()
+      return
+    }
+    const [, cost, project, title, copy] = m.intro[s.auto]
+    $('plate').innerHTML = '<b>' + pad(s.auto + 1) + '–A</b> First fitting'
+    slip('Margaret · Accounting · $' + s.cash + ' available', title, copy, project + ' · $' + cost)
+  } else {
+    nav()
+    detail()
+  }
+  map.highlight(tier, pick)
+}
+let stampAt = 0
+function stamp() {
+  if (performance.now() < stampAt || map.moving) return
+  stampAt = performance.now() + 1100
+  if (!m.assist(s)) return
+  sound.knock('ink')
+  render()
+  map.send(true)
+  save()
+}
+function file() {
+  if (hold) return
+  if (!m.due(s)) {
+    const old = s.n
+    sound.knock(['paper', 'ink', 'wood'][s.step])
+    m.manual(s)
+    if (s.n !== old) {
+      sound.chime(587, 110)
+      if (s.n > 1 && !m.due(s)) toast(property(old)[0] + ' returned · +$1')
+    }
+    if (m.due(s)) {
+      focus(s.auto, true, true)
+      sound.chime(784, 240)
+    } else render()
+    save()
+    return
+  }
+  checkpoint()
+  const id = s.auto
+  if (!m.install(s)) return
+  sound.knock('metal')
+  sound.chime(784, 210)
+  hold = true
+  $('primary').disabled = true
+  map.install(id)
+  save()
+  setTimeout(
+    () => {
+      hold = false
+      if (m.active(s)) {
+        focus(1, false)
+        dialog(
+          'Your first return line',
+          '<p>Four items a minute, even when you close the Bureau. The night shift works up to 12 hours.</p><p>At 30 returns, choose a new press fitting. Stamp a few parcels yourself or leave the office running.</p>' +
+            button('close', 'See the line', true),
+          'Margaret · Accounting',
+        )
+      } else {
+        render()
+        toast(m.intro[id][2] + ' installed.')
+      }
+    },
+    moving() ? 900 : 0,
+  )
+}
+function toggleTier() {
+  tier = 1 - tier
+  pick = Math.max(0, s.fits[area][tier])
+  render()
+}
+function action(other) {
+  if (!m.active(s)) {
+    file()
+    return
+  }
+  if (area === -1) return other ? rates() : priority()
+  if (tree) {
+    if (other) return shownTier() ? toggleTier() : focus(area)
+    if (!m.fit(s, area, tier, pick)) return
+    sound.knock('metal')
+    sound.chime(659, 130)
+    sound.chime(880, 270)
+    const study = s.study && area === 4
+    if (!study) map.install(area)
+    save()
+    render()
+    const tip = study ? 'Study underway.' : m.trees[area][tier][pick][0] + ' installed.'
+    toast(tip)
+    return
+  }
+  const train = area === 3 && m.train(s),
+    reform = area === 5 && m.reformable(s)
+  if (train || reform) return other ? focus(area, true) : train ? trainDialog() : retirement()
+  if (area === 1 && (s.n < 30 && !m.fitted(s, 1) ? !other : other)) return stamp()
+  if (other && area !== 1) return rates()
+  if (area === 2 && !m.fitted(s, 1)) return focus(1)
+  focus(area, true)
+}
+function priority() {
+  const p = m.priority(s)
+  if (p.action === 'train') return trainDialog()
+  if (p.action === 'reform') return retirement()
+  focus(p.id, !p.action, false, false, p.tier ?? 0)
+}
+function rates() {
+  const r = m.rates(s)
+  dialog(
+    'Return line',
+    `<p>The slowest stage sets the base rate. All office bonuses apply after that.</p>${r.caps.map((n, i) => row(m.short[i] + (i === r.tight ? ' · limiting' : ' '), n + '/min')).join('')}${row('Office rate', fmt(r.speed) + '/min')}${row('Fee per item', '$' + fmt(r.fee, 2))}${row('Offline limit', m.limit(s) / 3600 + 'h')}${row('Solved cases', m.wins(s))}${row('Lifetime returns', fmt(s.total))}` +
+      button('goto', 'Visit ' + m.rooms[r.tight], true, r.tight),
+    'Operations',
+  )
+}
+function plans() {
+  const p = m.priority(s)
+  const ready = m.rooms
+    .map((name, i) => {
+      if (!m.visible(s, i)) return ''
+      const next = m.fitted(s, i) ? 1 : 0
+      const owned = m.fitted(s, i, next)
+      const rule = m.requirement(s, i, next)
+      const cost = m.cashFor(i, next)
+      const status = owned
+        ? 'Review fittings'
+        : rule || (!cost ? 'Ready' : money(cost) + (s.cash >= cost ? ' · Ready' : ''))
+      return button('branch', name + '<small>' + status + '</small>', false, i)
+    })
+    .join('')
+  dialog(
+    'Plans',
+    button('goal', 'Next · ' + p.title, true) + ready + button('rates', 'Compare station rates'),
+    'Blueprint directory',
+  )
+}
+const clock = (n) => pad(Math.floor(n / 60) % 24) + ':' + pad(n % 60)
+function trainDialog(feedback = '') {
+  const tr = m.train(s)
+  if (!tr)
+    return dialog(
+      'Timetable certified',
+      '<p class="note">All three trains connect. Your entire office now returns 25% more items.</p>' +
+        button('branch', 'Railway plans', true, 3),
+      'Railway office',
+    )
+  dialog(
+    tr.place,
+    `<p>Fill as many seats as possible without missing the connection. The doors close at <b>${clock(tr.leave)}</b>.</p>${row('Ready to depart', clock(tr.start))}${row('Travel', tr.travel + ' min')}${row('Change platforms', tr.transfer + ' min')}<p class="note">${feedback || 'Passengers must reach the platform by closing time.'}</p>` +
+      button('train', 'Leave now · ' + tr.aboard + ' seats', false, 0) +
+      button('train', 'Wait ' + tr.wait + ' min · 6 seats', false, 1),
+    'Railway · ' + (s.trains.length + 1) + '/3',
+  )
+}
+function retirement() {
+  if (!m.reformable(s)) return
+  dialog(
+    'Reform the Bureau?',
+    `<p>Keep your automated line, all case progress and permanent bonuses. Next time, start with 30 returns, $20, and another 30% of base speed.</p><p>Clear current funds, fittings, connections and studies. Your railway will receive a new timetable.</p>` +
+      button('reform', 'Sign the order', true) +
+      button('close', 'Keep this office'),
+    'Personnel · Career ' + (s.career + 1),
+  )
+}
+function directory() {
+  dialog(
+    'Departments',
+    '<p class="fine">First wins pay 105 seconds of returns and a permanent +0.5% of base speed. Play any unlocked department.</p>' +
+      games
+        .map(([name, , kind], i) =>
+          m.department(s, i)
+            ? button(
+                'game',
+                name + '<small>' + kind + ' · Level ' + (s.wins[i] + 1) + '</small>',
+                false,
+                i,
+              )
+            : '',
+        )
+        .join(''),
+    'Case files',
+  )
+}
+function settings() {
+  const status = broken
+    ? 'Browser storage unavailable.'
+    : 'This preview has a separate save. Your regular Bureau is unchanged.'
+  dialog(
+    'Settings',
+    button('sound', 'Sound · ' + (s.sound ? 'On' : 'Off')) +
+      button('motion', 'Motion · ' + (moving() ? 'On' : 'Off')) +
+      button('notes', 'Correspondence') +
+      (m.active(s) ? button('rates', 'Return line') : '') +
+      '<p class="fine">' +
+      status +
+      '</p>' +
+      button('reset', 'Restart playtest') +
+      button('close', 'Back to work', true) +
+      '<p class="fine">Bureau · Blueprint 6.0 · Preview 1</p>',
+    'Municipal works',
+  )
+}
+function doAction(cmd, id) {
+  if (hold || (cases.playing && cmd !== 'close')) return
+  advance()
+  if (cmd !== 'primary' && s.sound) sound.chime(390)
+  if (['goto', 'goal', 'branch', 'game', 'reform'].includes(cmd)) modal.close()
+  switch (cmd) {
+    case 'primary':
+      action(false)
+      break
+    case 'secondary':
+      action(true)
+      break
+    case 'close':
+      modal.close()
+      break
+    case 'fit':
+      map.scale(0)
+      break
+    case 'in':
+      map.scale(1.4)
+      break
+    case 'out':
+      map.scale(1 / 1.4)
+      break
+    case 'goto':
+      focus(id)
+      break
+    case 'goal':
+      if (m.active(s)) priority()
+      else doAction('notes')
+      break
+    case 'branch':
+      focus(id, true)
+      break
+    case 'choose':
+      pick = id
+      render()
+      break
+    case 'plans':
+      plans()
+      break
+    case 'rates':
+      rates()
+      break
+    case 'settings':
+      settings()
+      break
+    case 'notes':
+      dialog(
+        'Correspondence',
+        notes
+          .filter((_, i) => statuses()[i])
+          .reverse()
+          .map((text) => '<p class="note">' + text + '</p>')
+          .join('') + button('close', 'Back to work'),
+        'Margaret · Accounting',
+      )
+      break
+    case 'cases':
+      directory()
+      break
+    case 'game':
+      cases.action('game-' + id)
+      break
+    case 'train': {
+      const tr = m.train(s)
+      if (!tr) break
+      if (m.certify(s, Boolean(id))) {
+        sound.chime(740)
+        render()
+        trainDialog('Connection made. Check the next departure.')
+      } else
+        trainDialog(
+          'You would reach the platform at ' +
+            clock((id ? tr.full : tr.early).ready) +
+            '. ' +
+            (id ? 'That’s too late.' : 'There’s time to fill the train.'),
+        )
+      break
+    }
+    case 'reform':
+      checkpoint()
+      if (m.reform(s)) {
+        focus(1, true, true)
+        toast('New charter filed. The glove is back.')
+      }
+      break
+    case 'sound':
+      s.sound = !s.sound
+      if (!s.sound) sound.mute()
+      settings()
+      break
+    case 'motion':
+      s.motion = !s.motion
+      changeMotion()
+      settings()
+      break
+    case 'reset':
+      dialog(
+        'Restart this playtest?',
+        '<p>This clears only your blueprint career and preview cases.</p>' +
+          button('confirm', 'Clear preview and restart', true) +
+          button('close', 'Cancel'),
+      )
+      break
+    case 'confirm':
+      checkpoint()
+      Object.keys(s).forEach((k) => delete s[k])
+      Object.assign(s, m.fresh())
+      changeMotion()
+      save()
+      location.reload()
+      return
+  }
+  save()
+}
+document.addEventListener('click', (e) => {
+  const node = e.target.closest('[data-a],[data-do]')
+  if (!node) return
+  if (node.dataset.a) cases.action(node.dataset.a)
+  else doAction(node.dataset.do, Number(node.dataset.id))
+})
+function wake() {
+  const r = advance()
+  if (!cases.playing) {
+    if (m.active(s) || m.due(s)) focus(m.due(s) ? s.auto : area, m.due(s) || tree, true)
+    else render()
+    if (r.elapsed >= 60 && m.active(s) && !modal.open) {
+      dialog(
+        'While you were away',
+        row('Worked', time(r.dt)) +
+          row('Items returned', fmt(r.n)) +
+          row('Fees', money(r.cash)) +
+          (r.links ? row('Rail connections', fmt(r.links)) : '') +
+          (r.discovery ? '<p>Research complete.</p>' : '') +
+          button('goal', m.priority(s).title, true) +
+          button('close', 'Back to work'),
+        'Night shift',
+      )
+    }
+  }
+  save()
+}
+$('prefs').innerHTML = icon('settings')
+$('plans').innerHTML = icon('workflow', 17) + ' Plans'
+new ResizeObserver(() => {
+  if (!$('manual').hidden) drawItem($('object'), s)
+}).observe($('illustration'))
+wake()
+setInterval(() => {
+  if (document.hidden || hold) return
+  const r = advance()
+  if (!cases.playing && m.active(s)) {
+    if (r.n || r.discovery) {
+      render()
+      map.draw()
+    } else if (s.study || tree) detail()
+  }
+  if (s.at - lastAt > 4500) {
+    save()
+    lastAt = s.at
+  }
+}, 500)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    advance()
+    save()
+  } else wake()
+})
+window.addEventListener('pagehide', save)
+
+if (location.protocol !== 'file:' && navigator.serviceWorker) {
+  const sw = navigator.serviceWorker
+  const version = document.querySelector('meta[name="bureau-version"]').content
+  let next = null
+  function identify() {
+    sw.controller?.postMessage('version')
+  }
+  sw.addEventListener('controllerchange', identify)
+  sw.addEventListener('message', (e) => {
+    if (e.source === sw.controller && e.data?.blueprint && e.data.blueprint !== version)
+      next = e.data.blueprint
+  })
+  async function check() {
+    try {
+      const reg = await sw.register(new URL('blueprint/sw.js', document.baseURI), {
+        updateViaCache: 'none',
+      })
+      identify()
+      if (reg.active && !reg.installing) await reg.update()
+    } catch {
+      if (!sw.controller) toast('Open online once to enable offline play.')
+    }
+  }
+  window.addEventListener('online', check)
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) check()
+  })
+  check()
+  setInterval(() => {
+    if (!next || hold || cases.playing || modal.open || document.hidden || broken) return
+    save()
+    if (broken || sessionStorage.blueprintApplied === next) return
+    sessionStorage.blueprintApplied = next
+    location.reload()
+  }, 1200)
+}

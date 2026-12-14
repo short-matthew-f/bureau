@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <base href="../" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#092943" />
+    <meta name="bureau-version" content="6.0-preview.1" />
+    <title>The Blueprint · Bureau of Lost &amp; Found</title>
+    <link rel="manifest" href="blueprint/manifest.webmanifest" />
+    <link rel="icon" href="brand.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="games.css" />
+    <link rel="stylesheet" href="blueprint/desk.css" />
+  </head>
+  <body>
+    <div id="works">
+      <div id="mast">
+        <img src="brand.svg" width="32" alt="" />
+        <div>
+          <span class="code">Bureau of Lost &amp; Found</span
+          ><strong id="office">Municipal Office</strong>
+        </div>
+        <div id="count"><span class="code">Returned</span><b id="number">0</b></div>
+        <button data-do="settings" aria-label="Settings" id="prefs"></button>
+      </div>
+      <div id="meters" hidden>
+        <span>Funds<b id="funds"></b></span><span>Returns<b id="speed"></b></span
+        ><span>Fees<b id="income"></b></span><button data-do="plans" id="plans">Plans</button>
+      </div>
+      <div id="manual" class="blue">
+        <div class="spread code"><span id="serial"></span><span>Fig. M–01</span></div>
+        <div id="illustration">
+          <canvas id="object" role="img" aria-label="Item on the desk"></canvas
+          ><span id="seal" hidden>Approved</span>
+        </div>
+        <div id="flow"></div>
+      </div>
+      <div id="sheet" hidden>
+        <canvas
+          id="plan"
+          role="img"
+          aria-label="Bureau floor plan with conveyors connecting the service stations. Use the location buttons to visit each area."
+        ></canvas>
+        <div id="nodes" hidden>
+          <button data-do="choose" data-id="0"></button
+          ><button data-do="choose" data-id="1"></button>
+        </div>
+        <span id="plate" class="code"></span>
+        <div id="zoom">
+          <button data-do="in" aria-label="Zoom in">+</button
+          ><button data-do="out" aria-label="Zoom out">−</button><button data-do="fit">Fit</button>
+        </div>
+      </div>
+      <div id="places" aria-label="Blueprint areas" hidden></div>
+      <div id="slip">
+        <div id="caption" class="code"></div>
+        <div id="heading" aria-live="polite"></div>
+        <div id="copy"></div>
+        <div id="estimate" hidden></div>
+        <div id="buttons">
+          <button id="primary" data-do="primary"></button
+          ><button id="secondary" data-do="secondary" hidden></button>
+        </div>
+      </div>
+      <div id="footer">
+        <button data-do="goal" id="goal"></button
+        ><button data-do="cases" id="cases" hidden></button>
+      </div>
+    </div>
+    <main class="wrap" id="main" hidden></main>
+    <dialog aria-labelledby="modal-title" id="modal"></dialog>
+    <div id="toast" role="status"></div>
+    <script type="module" src="blueprint/desk.js"></script>
+  </body>
+</html>
