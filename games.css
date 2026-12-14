@@ -1,0 +1,313 @@
+.playpage {
+  padding: 22px 0;
+}
+.playing {
+  margin: 13px auto;
+  max-width: 910px;
+  display: grid;
+  grid-template-columns: 1fr minmax(400px, 1.3fr);
+  gap: 4vw;
+}
+.gameintro {
+  padding-top: 30px;
+}
+.gameintro small {
+  margin-top: 22px;
+}
+.gameintro h1 {
+  font-size: 40px;
+  margin: 8px 0 14px;
+}
+.playfield {
+  text-align: center;
+  padding: 22px 25px;
+  max-width: 100%;
+  min-width: 0;
+}
+.score,
+.footactions,
+.wanted,
+.lot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.score {
+  margin: 0 0 17px;
+}
+.score strong:last-child {
+  color: #8f4c21;
+}
+.feedback {
+  font-size: 14px;
+  color: #85431a;
+  min-height: 25px;
+  margin-top: 9px;
+}
+.footactions {
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+}
+.center,
+.shapes,
+.letters {
+  justify-content: center;
+  gap: 9px;
+}
+.board {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 4px;
+  margin: 0 auto 15px;
+  max-width: 416px;
+}
+.board > * {
+  min-width: 0;
+}
+.board button,
+.block,
+.times div,
+.letters button,
+.letters i {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #eeeadd;
+  color: #173a31;
+  position: relative;
+}
+.board button:hover {
+  box-shadow: inset 0 0 0 2px #103f3780;
+}
+.board .t0,
+.board .t1,
+.board .t2,
+.board .t3,
+.board .t4,
+.board .t5 {
+  box-shadow:
+    inset 0 -3px #170e1026,
+    inset 0 2px #ffffff44;
+}
+.board .t0 {
+  background: #f3b943;
+}
+.board .t1 {
+  background: #ee7355;
+}
+.board .t2 {
+  background: #84c7e9;
+}
+.board .t3 {
+  background: #8bd0a5;
+}
+.board .t4 {
+  background: #c6a5e4;
+}
+.board .t5 {
+  background: #f7a6bf;
+}
+.carousel,
+.foundry {
+  touch-action: none;
+  user-select: none;
+  background: #173e36;
+  padding: 7px;
+  border-radius: 12px;
+}
+.gem {
+  grid-template-columns: minmax(0, 1fr);
+}
+.gem svg {
+  max-width: 85%;
+  width: 60%;
+  height: auto;
+  stroke-width: 2.25px;
+}
+.gem em {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  border-radius: 4px;
+  background: #183b2f;
+  color: white;
+  font: 700 16px DM;
+  padding: 0 3px;
+}
+.board button.chosen {
+  outline: 3px solid white;
+  outline-offset: -3px;
+  transform: scale(0.9);
+}
+.board .suggested {
+  outline: 3px dashed #133e32;
+  outline-offset: -4px;
+}
+.poof {
+  animation: poof 0.18s ease-out forwards;
+}
+@keyframes poof {
+  to {
+    opacity: 0;
+    transform: scale(0.1) rotate(35deg);
+  }
+}
+.board .linked,
+.detect button.primary {
+  background: #237564;
+  color: white;
+}
+#sky {
+  width: 100%;
+  cursor: crosshair;
+  border-radius: 12px;
+}
+.controls {
+  margin: 12px auto;
+  gap: 6px;
+}
+.controls .sub {
+  padding: 9px 14px;
+}
+.letters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px auto;
+}
+.letters > * {
+  width: min(42px, 16%);
+  font-size: 22px;
+  font-family: var(--mono);
+}
+.letters.answer > * {
+  background: #d6e4d3;
+  width: min(38px, 11%);
+}
+.letters button {
+  box-shadow: 0 2px #b5afa0;
+}
+.letters button:disabled {
+  opacity: 0.24;
+}
+.clue {
+  font-size: 22px;
+  padding: 24px 0;
+}
+.roads button {
+  color: #889387;
+  border-radius: 4px;
+}
+.roads svg,
+.crowd svg {
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+.block {
+  font-size: 25px;
+  font-weight: 800;
+}
+.clues {
+  text-align: left;
+  font-size: 14px;
+  padding-left: 18px;
+}
+.detect {
+  align-items: center;
+  font-size: 12px;
+}
+.shapes button {
+  padding: 6px;
+}
+.shapes svg {
+  max-width: 16vw;
+}
+.lot {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  font-size: 14px;
+}
+.lot span {
+  margin-right: auto;
+}
+.lot .sub {
+  padding: 7px 12px;
+}
+.playfield p {
+  margin: 18px 0;
+}
+.times div {
+  display: flex;
+  justify-content: center;
+  color: #185b4e;
+  font-size: 24px;
+  font-weight: 700;
+}
+.times .pad {
+  background: #f7c560;
+}
+.times .wall {
+  background: #395849;
+}
+.wanted {
+  justify-content: center;
+  font-weight: 700;
+  margin-bottom: 15px;
+  background: #f6e1b0;
+  padding: 5px;
+  border-radius: 8px;
+}
+@media (max-width: 900px) {
+  .playpage {
+    padding: 7px 0;
+  }
+  .playing {
+    display: block;
+    max-width: 510px;
+    margin-top: 6px;
+  }
+  .gameintro {
+    padding: 0 0 15px;
+  }
+  .gameintro .badge {
+    display: none;
+  }
+  .gameintro small {
+    margin-top: 0;
+  }
+  .gameintro h1 {
+    font-size: 26px;
+    margin: 4px 0 6px;
+  }
+  .gameintro p {
+    font-size: 14px;
+  }
+  .playfield {
+    padding: 14px 12px;
+  }
+  .board {
+    gap: 3px;
+  }
+  .board button {
+    border-radius: 5px;
+  }
+  .score {
+    font-size: 14px;
+  }
+  .carousel {
+    padding: 5px;
+  }
+  .detect {
+    font-size: 10px;
+  }
+  .footactions button {
+    font-size: 13px;
+  }
+  .controls .sub {
+    padding: 9px 11px;
+  }
+}
