@@ -30,7 +30,7 @@ export const games = [
     'Elevated Property Retrieval',
     'rocket',
     'Sky courier',
-    'Drag across the sky to steer the dotted arc. Release to collect the parcels along it. Dark clouds stop the pod. Drag off the field to cancel.',
+    'Drag on the aiming pad to move the crosshair without covering the sky. Lift to fly, or slide off the pad to cancel. You can also drag on the sky. Dark clouds stop the pod.',
   ],
   [
     'Dead Letter Office',
@@ -60,7 +60,7 @@ export const games = [
     'Records Management',
     'archive',
     'Packing',
-    'Drag files from the tray onto empty shelves. The preview sits above your finger. Complete a row or column to clear it. Clear every flagged space too.',
+    'Drag files from the tray onto empty shelves. The preview sits just ahead of your finger. Complete a row or column to clear it. Clear every flagged space too.',
   ],
   [
     'Unclaimed Property Exchange',
@@ -208,7 +208,7 @@ export function assist(g) {
     case 1: {
       const a = g.paths.find((aim) => g.parcels.some((p) => touches(arc(aim, g.wind), p)))
       g.tip = a ?? g.parcels[0]
-      g.note = 'Release on the ring in the sky.'
+      g.note = 'Move the crosshair into the gold ring.'
       break
     }
     case 3:

@@ -87,6 +87,16 @@ export function moveClock(g, path) {
   }
 }
 
+// Input coordinates and pad markers are inverses. Leave room along the edges
+// so even the highest route is reachable without touching the phone bezel.
+export function padAim(x, y, width, height) {
+  const read = (v, size) => Math.min(1, Math.max(0, (v - 14) / (size - 28)))
+  return [18 + Math.round(73 * read(x, width)), 6 + Math.round(49 * read(y, height))]
+}
+export function padMarker([x, y]) {
+  return `--ax:${((x - 18) / 73) * 100}%;--ay:${((y - 6) / 49) * 100}%`
+}
+
 // The selected point is the high point of the pod's path. Wind shifts its
 // descent. The guide and the collision tests use the exact same samples.
 export function arc([x, y], wind = 0) {

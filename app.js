@@ -1,3 +1,4 @@
+import { release, watchUpdates } from './updates.js'
 import * as m from './sim.js'
 import * as view from './view.js'
 import { icon, btn, fmt, money, time, go } from './ui.js'
@@ -188,7 +189,7 @@ function settings() {
  <hr>${btn('export', 'Export record' + icon('download'), 'sub spread wide')}
  ${btn('import', 'Import record' + icon('upload'), 'sub spread wide')}
  <hr>${btn('install', 'Install app' + icon('plus'), 'primary spread wide')}
- <p class="fine">Bureau of Lost &amp; Found · v2.0<br>${fmt(Math.floor(s.lifetime))} lifetime returns · ${m.limit(s) / 3600}h offline limit</p>`,
+ <p class="fine">Bureau of Lost &amp; Found · v${release}${navigator.serviceWorker ? ' · Auto-update on open' : ''}<br>${fmt(Math.floor(s.lifetime))} lifetime returns · ${m.limit(s) / 3600}h offline limit</p>`,
     'Personnel file',
   )
 }
@@ -513,13 +514,15 @@ async function gameAction(act, x, y) {
     putGame(g)
     if (g.end) report(g)
     if (current >= 0) {
-      const focus = document.activeElement?.dataset.a,
+      const aimFocus = document.activeElement?.id === 'sky',
+        focus = document.activeElement?.dataset.a,
         offset = $('.cluelist')?.scrollTop
       $('#surface').innerHTML = field(g)
       if (offset) $('.cluelist').scrollTop = offset
       $('#caseStats').innerHTML = stats(g)
       $('.cue').textContent = g.note || advice(g, false)
       $('[data-a="undo"]').disabled = !undo.length
+      if (aimFocus && !modal.open) $('#sky')?.focus({ preventScroll: true })
       if (focus && !modal.open) $('[data-a="' + focus + '"]')?.focus({ preventScroll: true })
       if (g.id === 3 && old.b[x] !== g.b[x])
         bump(
@@ -607,7 +610,7 @@ function action(code) {
     $('.deskart').append(el)
     setTimeout(() => el.remove(), 720)
     bump(
-      $('.stampbtn .sprite'),
+      $('.stampbtn svg'),
       [{ translate: '0 -6px' }, { translate: '0 4px' }, { translate: '0 0' }],
       140,
     )
@@ -650,13 +653,11 @@ function action(code) {
     )
   }
   if (a === 'loft' && !s.postal.ranks[0] && invest(s, 0)) {
-    modal
-      .querySelector('[data-a="loft"]')
-      .replaceWith(
-        Object.assign(document.createElement('p'), {
-          textContent: 'Sorting loft open · +6 postmarks per hour',
-        }),
-      )
+    modal.querySelector('[data-a="loft"]').replaceWith(
+      Object.assign(document.createElement('p'), {
+        textContent: 'Sorting loft open · +6 postmarks per hour',
+      }),
+    )
     chime(780)
   }
   if (a === 'postshop' || a === 'invest') {
@@ -936,11 +937,27 @@ try {
 } catch {
   toast('Could not read local storage.')
 }
+try {
+  const restoreTab = sessionStorage.getItem('bureau.returnTab')
+  if (view.tabs.some(([id]) => id === restoreTab)) tab = restoreTab
+  sessionStorage.removeItem('bureau.returnTab')
+} catch {}
 wake()
+const applyUpdate = watchUpdates(
+  () => current < 0 && !busy && !modal.open && !mutedError,
+  () => {
+    save()
+    try {
+      sessionStorage.setItem('bureau.returnTab', tab)
+    } catch {}
+  },
+  toast,
+)
 setInterval(() => {
   if (!document.hidden && !busy) {
     m.tick(s)
     live()
+    applyUpdate()
   }
 }, 500)
 setInterval(() => {
@@ -954,5 +971,3 @@ document.addEventListener('visibilitychange', () => {
   } else wake()
 })
 window.addEventListener('pagehide', save)
-if ('serviceWorker' in navigator)
-  navigator.serviceWorker.register('./sw.js').catch(() => toast('Offline cache unavailable.'))

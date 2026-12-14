@@ -1,4 +1,5 @@
-const version = 'bureau-v2.0.0'
+const release = '2.1.0'
+const version = 'bureau-v' + release
 const paths = [
   './',
   'index.html',
@@ -16,6 +17,7 @@ const paths = [
   ...Array.from({ length: 12 }, (_, i) => 'art/cases/s' + i + '.webp'),
   'icons.js',
   'app.js',
+  'updates.js',
   'sim.js',
   'view.js',
   'cases.js',
@@ -31,22 +33,48 @@ const paths = [
   'fonts/mono.woff2',
   ...Array.from({ length: 8 }, (_, i) => 'art/post' + i + '.webp'),
 ]
-self.addEventListener('install', (e) =>
-  e.waitUntil(
-    caches
-      .open(version)
-      .then((c) => c.addAll(paths.map((path) => new Request(path, { cache: 'reload' })))),
-  ),
-)
-self.addEventListener('activate', (e) =>
-  e.waitUntil(
-    (async () => {
-      for (const key of await caches.keys())
-        if (key.startsWith('bureau-v') && key !== version) await caches.delete(key)
-      await self.clients.claim()
-    })(),
-  ),
-)
+async function install() {
+  // An interrupted deployment must leave the current offline release usable.
+  const existing = await caches.has(version)
+  const cache = await caches.open(version)
+  try {
+    await cache.addAll(paths.map((path) => new Request(path, { cache: 'reload' })))
+    const page = await cache.match('./')
+    if (!(await page.text()).includes('name="bureau-version" content="' + release + '"'))
+      throw Error('Incomplete release')
+  } catch (error) {
+    if (!existing) await caches.delete(version)
+    throw error
+  }
+  await self.skipWaiting()
+}
+self.addEventListener('install', (e) => e.waitUntil(install()))
+
+async function activate() {
+  const old = (await caches.keys()).filter((k) => k.startsWith('bureau-v') && k !== version)
+  // Versions through 2.0 had no controller-change listener. Replace the old
+  // visible document once on migration. Newer clients choose a safe moment.
+  const legacy = old.some((key) => /^bureau-v(1\.|2\.0\.)/.test(key))
+  const windows = legacy
+    ? await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    : []
+  await self.clients.claim()
+  await Promise.all(old.map((k) => caches.delete(k)))
+  for (const client of windows) {
+    if (
+      client.url.startsWith(self.registration.scope) &&
+      client.visibilityState === 'visible' &&
+      client.frameType === 'top-level'
+    ) {
+      // Navigation can complete only after activation finishes.
+      client.navigate(client.url).catch(() => {})
+    }
+  }
+}
+self.addEventListener('activate', (e) => e.waitUntil(activate()))
+self.addEventListener('message', (e) => {
+  if (e.data === 'bureau-version') e.source?.postMessage({ type: 'bureau-version', release })
+})
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return
   e.respondWith(

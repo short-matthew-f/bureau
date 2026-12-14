@@ -1,7 +1,7 @@
 import { travel } from './crates.js'
 import { fits, shapes } from './puzzles.js'
 import { sky, clocksBoard } from './play.js'
-import { moveClock, trajectory, touches } from './routes.js'
+import { moveClock, trajectory, touches, padAim, padMarker } from './routes.js'
 import { adj } from './random.js'
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -47,7 +47,9 @@ export function bindGestures(main, get, move, action) {
       (id === 5 && node?.dataset.mark == null)
     )
       return
-    const board = find(id === 1 ? '#sky' : '.board')
+    const pad = e.target.closest('#aimPad')
+    if (id === 1 && !pad && !e.target.closest('#sky')) return
+    const board = pad || find(id === 1 ? '#sky' : '.board')
     if (!board || node?.disabled) return
     const r = board.getBoundingClientRect(),
       n = g.n
@@ -61,6 +63,7 @@ export function bindGestures(main, get, move, action) {
       step: r.width / n,
       touch: e.pointerType === 'touch',
       cell: Number(node?.dataset.cell),
+      pad,
       aim: null,
       path: [],
       delta: 0,
@@ -110,17 +113,31 @@ export function bindGestures(main, get, move, action) {
         node.classList.add('dragging')
       }
       if (g.id === 1) {
-        p.aim = [
-          clamp(Math.round((100 * x) / r.width), 18, 91),
-          clamp(Math.round((78 * y) / r.height), 6, 55),
-        ]
+        const lift = p.touch ? Math.min(68, r.height * 0.26) : 0
+        p.aim = p.pad
+          ? padAim(x, y, r.width, r.height)
+          : [
+              clamp(Math.round((100 * x) / r.width), 18, 91),
+              clamp(Math.round((78 * (y - lift)) / r.height), 6, 55),
+            ]
         p.cancel = x < 0 || x > r.width || y < 0 || y > r.height
+        find('#crosshair').setAttribute('transform', `translate(${p.aim.join(' ')})`)
+        const pad = find('#aimPad')
+        pad.setAttribute('style', padMarker(p.aim))
+        pad.classList.toggle('canceled', p.cancel)
+        pad.classList.add('tracking')
         const path = trajectory({ ...g, aim: p.aim })
         find('#flightpath').setAttribute('points', path.join(' '))
+        find('.plotArc').setAttribute('points', path.join(' '))
+        main
+          .querySelectorAll('.aimGrid em')
+          .forEach((el, i) => el.classList.toggle('on', touches(path, g.parcels[i])))
         main
           .querySelectorAll('.delivery')
           .forEach((el, i) => el.classList.toggle('caught', touches(path, g.parcels[i])))
         find('#sky').classList.toggle('canceled', p.cancel)
+        const count = main.querySelectorAll('.delivery.caught').length
+        find('#countFlight').textContent = p.cancel ? 'Release to cancel' : count + ' lined up'
       }
       if (g.id === 7) {
         const shift = clamp((p.vertical ? dy : dx) / step, ...p.bounds)
@@ -139,18 +156,22 @@ export function bindGestures(main, get, move, action) {
           el.style.width = p.w * step + 'px'
           el.style.height = p.h * step + 'px'
         }
-        const left = clamp(Math.round(x / step - p.w / 2), 0, n - p.w),
-          top = clamp(Math.round(y / step - (p.touch ? p.h + 0.45 : p.h / 2)), 0, n - p.h)
+        // Place the preview ahead of the finger in the direction of the
+        // board. Leave the last row reachable when the tray is on the left.
+        const beside = p.touch && node.getBoundingClientRect().right <= r.left
+        const offsetX = beside ? -0.55 : p.w / 2,
+          offsetY = p.touch && !beside ? p.h + 0.45 : p.h / 2
+        const left = clamp(Math.round(x / step - offsetX), 0, n - p.w),
+          top = clamp(Math.round(y / step - offsetY), 0, n - p.h)
         const valid =
-          x >= -12 &&
+          x >= (beside ? -step : -12) &&
           x < r.width + 12 &&
           y >= -12 &&
           y < r.height + (p.touch ? step * 0.85 : 10) &&
           fits(g, top * n + left, g.tray[p.slot])
         p.place = valid ? top * n + left : -1
-        p.ghost.style.left = (valid ? r.x + left * step : e.clientX - (p.w * step) / 2) + 'px'
-        p.ghost.style.top =
-          (valid ? r.y + top * step : e.clientY - step * (p.touch ? p.h + 0.45 : p.h / 2)) + 'px'
+        p.ghost.style.left = (valid ? r.x + left * step : e.clientX - offsetX * step) + 'px'
+        p.ghost.style.top = (valid ? r.y + top * step : e.clientY - step * offsetY) + 'px'
         p.ghost.classList.toggle('invalid', !valid)
         main.querySelectorAll('.preview').forEach((v) => v.classList.remove('preview'))
         if (valid)
@@ -199,7 +220,7 @@ export function bindGestures(main, get, move, action) {
         break
       }
       case 1:
-        if (!p.cancel) move('fly', ...p.aim)
+        if (!p.cancel) move(p.touch && !p.drag ? 'aim' : 'fly', ...p.aim)
         break
       case 2:
         if (distance >= 12) move('dir', p.dir)
@@ -239,6 +260,7 @@ export function bindGestures(main, get, move, action) {
     if (e.pointerId === state?.id) cancel()
   })
   document.addEventListener('visibilitychange', cancel)
+  window.matchMedia('(orientation: landscape)').addEventListener('change', cancel)
   document.addEventListener('keydown', (e) => {
     const g = get()
     if (!g || e.altKey || e.ctrlKey || e.metaKey) return

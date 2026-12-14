@@ -1,8 +1,8 @@
-import { icon, btn, fmt, pad, bar } from './ui.js'
-import { games, props, theme, backdrop, levels } from './cases.js'
+import { icon, btn, fmt, pad } from './ui.js'
+import { games, theme, backdrop, levels } from './cases.js'
 import { network, objects, shapes } from './puzzles.js'
 import { range } from './random.js'
-import { trajectory, touches } from './routes.js'
+import { trajectory, touches, padMarker } from './routes.js'
 import { upgrades, price } from './mail.js'
 const img = (n) => `<img src="art/cases/p${n}.webp" alt="" draggable="false">`
 const symbols = ['Case', 'Duck', 'Camera', 'Umbrella', 'Bow', 'Clock', 'Parcel', 'Key']
@@ -36,14 +36,26 @@ export function carousel(g) {
 }
 export function sky(g) {
   const path = trajectory(g)
-  return `<svg id="sky" viewBox="0 0 100 78" tabindex="0" role="application" aria-label="Aim by dragging, release to collect. Or use arrow keys and Enter.">
+  const count = g.parcels.filter((p) => touches(path, p)).length
+  return `<div class="airspace"><svg id="sky" viewBox="0 0 100 78" tabindex="0" role="application" aria-label="Aim by dragging, release to collect. Or use arrow keys and Enter.">
  <defs><pattern width="18" height="8" id="brick" patternUnits="userSpaceOnUse"><path d="M0 0H18M8 0V4M0 4H18M15 4V8" fill="none" stroke="#8f5338" stroke-width=".7"/></pattern></defs>
  <path d="M0 78V63H14V78" fill="#b97451"/><path d="M0 78V63H14V78" fill="url(#brick)"/><path d="M0 64H15" stroke="#293c37" stroke-width="3"/>
  ${g.clouds.map(([x, y]) => `<g transform="translate(${x} ${y})"><path d="M-6 3C-12 1-9-4-5-3Q-2-10 3-4Q9-5 9 1Q8 5-6 3" stroke="#e4edef" stroke-width=".5" fill="#455471"/><path d="M1 -2L-2 2H0L-1 6L3 1H1Z" fill="#ffd566"/></g>`).join('')}
  <polyline id="flightpath" points="${path.join(' ')}" fill="none" stroke="#fdfcf0" stroke-width="1" stroke-linecap="round" stroke-dasharray=".1 2.6"/>
  ${g.parcels.map(([x, y], i) => `<g class="delivery ${touches(path, [x, y]) ? 'caught' : ''}" transform="translate(${x} ${y})"><circle r="5.5"/><path d="M0 0v-6" stroke="#403c2e" stroke-width=".4"/><ellipse cy="-6.3" rx="2.5" ry="3.2" fill="${['#ed6b44', '#ffc244', '#7ad9b3'][i % 3]}" stroke="#402d25" stroke-width=".5"/><image href="art/cases/p6.webp" x="-4.8" y="-4.8" width="9.6" height="9.6"/></g>`).join('')}
  ${g.tip ? `<circle cx="${g.tip[0]}" cy="${g.tip[1]}" r="4" fill="none" stroke="yellow" stroke-width=".8"/>` : ''}
- <g id="pod" transform="translate(6 61)"><circle r="4" fill="#fbad39" stroke="#112e29" stroke-width=".7"/><circle r="2.4" fill="#fff8bf"/><circle r="1.3" fill="#de5230"/></g></svg>`
+ <g id="crosshair" transform="translate(${g.aim.join(' ')})">
+ <path d="M-5 0H-1.8M1.8 0H5M0 -5V-1.8M0 1.8V5" stroke="#11342f" stroke-width="1.55"/>
+ <path d="M-5 0H-1.8M1.8 0H5M0 -5V-1.8M0 1.8V5" stroke="#fffcea" stroke-width=".68"/>
+ <circle r=".8" fill="#ffeb95" stroke="#18352e" stroke-width=".35"/></g>
+ <g id="pod" transform="translate(6 61)"><circle r="4" fill="#fbad39" stroke="#112e29" stroke-width=".7"/><circle r="2.4" fill="#fff8bf"/><circle r="1.3" fill="#de5230"/></g></svg>
+ <output id="countFlight">${count} lined up</output>
+ </div>
+ <div id="aimPad" style="${padMarker(g.aim)}"><div class="aimGrid">
+ <svg aria-hidden="true" viewBox="18 6 73 49" preserveAspectRatio="none"><polyline class="plotArc" points="${path.join(' ')}" fill="none" stroke="#c4dcd6" stroke-width="1.35" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/></svg>
+ ${g.parcels.map((p) => `<em class="${touches(path, p) ? 'on' : ''}" style="${padMarker(p)}"></em>`).join('')}
+ <span>Aim</span><i></i>
+ ${g.tip ? `<b style="${padMarker(g.tip)}"></b>` : ''}</div></div>`
 }
 function mail(g) {
   return grid(
@@ -241,7 +253,7 @@ export function manual(g) {
       ' A parcel glows when it is on the planned path. Tailwinds stretch your arc and headwinds shorten it.',
       ' One postmark per delivery. A red stamp counts twice. Bumping a parcel stops the clock and folds your tail.',
       ' The signal travels along every connected track.',
-      ' Each new tile is shown before it arrives. ',
+      ' Each new tile is shown before it arrives.',
       ' Every column and every row has one match. The file closes automatically.',
       ' Clear multiple lines together for a faster finish. Tap a file and its first square as an alternative.',
       ' The number beside Par is the fewest slides needed.',
@@ -256,16 +268,14 @@ export function advice(g, running) {
     tape
       ? 'Clear the gold tape and meet the quota.'
       : 'Swipe to match 3. Four makes an express label.',
-    g.clouds?.length
-      ? 'Drag to aim around storm clouds. Lift to fly.'
-      : 'Drag to line up the parcels. Lift to fly.',
+    'Drag on the pad to aim. Lift to fly.',
     running ? 'Swipe to turn. Tap to pause.' : 'Swipe to start. Streets wrap at the edges.',
     'Tap to rotate. Connect all stops to the red van.',
     g.bay >= 0
       ? 'Slide a ' + g.target + ' onto the gold shelf.'
       : 'Swipe to merge equals. Reach ' + g.target + '.',
     g.clues?.length > 3
-      ? 'Scroll for all ' + g.clues.length + ' clues. Hold a box to rule it out.'
+      ? g.clues.length + ' clues · Scroll to see more. Hold to exclude.'
       : 'Tap to assign. Hold to rule out a square.',
     g.flags?.length
       ? 'Clear flagged spaces and complete lines.'
@@ -369,8 +379,7 @@ export function playView(g, history, postal, running = false, practice = false) 
  <div class="focusbar">${btn('tab-departments', icon('chevron-left', 24), '', 'aria-label="Save and return to departments"')}<strong>${name}</strong>${btn('rules', icon('circle-help', 22), '', 'aria-label="How to play"')}</div>
  <div class="gamebody">
  <div class="filehead">
- ${btn('map-' + ch, icon('grid-3x3', 16) + (practice ? 'Replay ' : g.level >= levels ? 'Encore ' : 'Level ') + (g.level + 1) + icon('chevron-right', 16), 'levelpill')}
- <h1>${theme(g.id, g.level)}</h1>
+ <div class="filetitle"><h1>${theme(g.id, g.level)}</h1>${btn('map-' + ch, icon('grid-3x3', 16) + (practice ? 'Replay ' : g.level >= levels ? 'Encore ' : 'Level ') + (g.level + 1) + icon('chevron-right', 16), 'levelpill')}</div>
  <div id="caseStats">${stats(g)}</div>
  <div class="cue" role="status">${g.note || advice(g, running)}</div>
  </div>

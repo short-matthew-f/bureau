@@ -1,6 +1,5 @@
 import * as m from './sim.js'
-import { sprite } from './play.js'
-import { games, props } from './cases.js'
+import { games } from './cases.js'
 import { icon, bar, go, btn, time, money, fmt, badge, pad, amount } from './ui.js'
 
 export const tabs = [
@@ -28,7 +27,7 @@ export function heading(s, tab) {
       `<i>${icon(ico, 22)}</i><span><small>${name}</small><b id="${id}">${value}</b></span>`,
       'fund',
     )
-  return `<div class="heading"><div><div class="eyebrow"><span>Post ${pad(s.post + 1)}</span> ${office[1]}</div><h1>${title}</h1></div>
+  return `<div class="heading"><div class="office"><div class="eyebrow"><span>Post ${pad(s.post + 1)}</span> ${office[1]}</div><h1>${title}</h1></div>
  <div class="resources">${funds('funds', 'cash', 'Funds', money(s.desk.cash), 'banknote')}${funds('bank', 'bank', 'Lost time', time(s.bank), 'hourglass')}${funds('merits', 'merits', 'Merits', s.medals, 'award')}</div></div>`
 }
 function figures(s, o, prefix = '') {
@@ -51,8 +50,7 @@ function operations(s, o, p = '') {
    .map(([name, ico, desc], i) => {
      const q = m.quote(s, o, i)
      return `<div class="station">${badge(ico, i)}<div class="details"><h3>${name}<small>Lv. ${o.l[i]}</small></h3><p>${desc}</p></div>
- <span class="gain">${q.more < 0 ? '' : '+'}${fmt(q.more, 2)}/s</span>
- ${btn('upgrade-' + i + '-' + (p ? 'job' : 'desk'), icon('arrow-up', 17) + money(q.cost), 'upgrade', `data-cost="${q.cost}" data-type="${p}" aria-label="Upgrade ${name} for ${money(q.cost)}" ${q.cost > o.cash ? 'disabled' : ''}`)}</div>`
+ ${btn('upgrade-' + i + '-' + (p ? 'job' : 'desk'), '<span>' + icon('arrow-up', 15) + money(q.cost) + '</span><small>' + (q.more < 0 ? '' : '+') + fmt(q.more, 2) + '/s</small>', 'upgrade', `data-cost="${q.cost}" data-type="${p}" aria-label="Upgrade ${name} for ${money(q.cost)}" ${q.cost > o.cash ? 'disabled' : ''}`)}</div>`
    })
    .join('')}</div></section>`
 }
@@ -86,49 +84,40 @@ export function priority(s) {
   if (s.desk.cash >= q.cost)
     return [
       'Upgrade ' + name,
-      'Increase your office’s return rate by ' + fmt(q.more, 2) + ' items per second.',
+      '+' + fmt(q.more, 2) + ' returns per second',
       'upgrade-' + q.i + '-desk',
-      'Upgrade for ' + money(q.cost),
+      'Upgrade · ' + money(q.cost),
     ]
   return [
     'Save for ' + name,
-    'Your next upgrade costs ' +
-      money(q.cost) +
-      '. Earn it in ' +
+    money(q.cost) +
+      ' available in ' +
       amount('eta', time(Math.ceil((q.cost - o.cash) / m.rates(s).money))) +
-      ' or solve a case.',
+      '.',
     'game-' + s.last,
     'Play a case',
   ]
 }
 export function priorityCard(s) {
   const [title, text, id, action] = priority(s)
-  return `<h2>${title}</h2><p>${text}</p>${btn(id, action + go, 'primary spread wide')}`
+  return `<div class="nextstep"><small>Priority</small><h2>${title}</h2><p>${text}</p></div>${btn(id, action + go, 'primary spread')}`
 }
-const featureArt = `<svg viewBox="0 0 150 130" class="caseart" fill="none" stroke="#172e27" stroke-width="3" stroke-linejoin="round">
- <ellipse cx="78" cy="111" rx="60" ry="6" fill="#a97d36" opacity=".35" stroke="none"/>
- <g transform="rotate(-10 74 68)"><path d="M59 41V26q0-7 8-7h20q7 0 7 7v14h-7V27H66v14" fill="#703e2c"/><rect x="21" y="37" width="109" height="69" rx="9" fill="#a13f23"/><rect x="14" y="33" width="109" height="69" rx="9" fill="#eb6b3e"/>
- <path d="M16 48h106M36 34v67M103 34v67"/><path d="M29 34h10v67H29zm65 0h10v67H94z" fill="#8a4329"/><path d="M27 46h14v10H27zm65 0h14v10H92z" fill="#ffda80"/><path d="M15 49q16 0 16-15M15 86q16 0 16 15M123 49q-16 0-16-15M123 86q-16 0-16 15" fill="#582b20"/>
- <g transform="rotate(16 61 71)"><rect x="42" y="60" width="40" height="28" fill="#fdf0cc" stroke-width="1.5"/><path d="m45 85 13-15 8 8 7-6 6 13" fill="#227468" stroke="none"/><circle cx="70" cy="67" r="4" fill="#eba924" stroke="none"/></g>
- <path d="M118 52q24 0 13 15" stroke-width="2"/><path d="m131 61-9 2-13 23 17 10 14-24z" fill="#ffe8ab" stroke-width="2"/><circle cx="131" cy="69" r="2" fill="#173930" stroke="none"/>
- </g></svg>`
 function feature(s) {
   const i = s.last,
-    [title, ico, cat] = games[i]
-  return `<section class="spot paper"><div class="sectiontop"><h2>Departments</h2>${btn('tab-departments', 'View all ' + icon('arrow-right', 16), 'link')}</div>
- <button class="ticket" data-a="game-${i}"><span><small>${cat}</small><b>${title}</b><strong>${icon('play', 15)} ${s.games[i] ? 'Resume' : 'Play now'}</strong></span>${i === 0 ? featureArt : icon(ico, 72)}</button></section>`
+    [name, , type] = games[i]
+  return `<section class="spot"><div class="sectiontop"><h2>Departments</h2>${btn('tab-departments', 'View all ' + icon('arrow-right', 16), 'link')}</div>
+ <button class="ticket" style="--art:url(art/cases/s${i}.webp)" data-a="game-${i}"><span><small>${type} · Level ${pad(s.wins[i] + 1)}</small><b>${name}</b></span><strong>${s.games[i] ? 'Resume' : 'Play'} ${go}</strong></button></section>`
 }
 export function desk(s) {
   const o = s.desk,
     goal = m.goal(s)
   return `<div class="desk">
- <section class="hero paper"><div class="deskart"><img src="art/post${s.post}.webp" alt="The clerk at the counter of the ${m.posts[s.post][0]}">${btn('stamp', sprite(15) + 'Stamp <span id="stampValue">+' + fmt(m.stampValue(s)) + '</span>', 'stampbtn')}</div>${figures(s, o)}</section>
+ <section class="hero paper"><div class="deskart"><img src="art/post${s.post}.webp" alt="The clerk at the counter of the ${m.posts[s.post][0]}">${btn('stamp', icon('stamp', 20) + 'Stamp <span id="stampValue">+' + fmt(m.stampValue(s)) + '</span>', 'stampbtn')}</div>${figures(s, o)}</section>
  <aside class="priority paper">
- <div class="inbox"><span>${icon('inbox', 20)} In tray</span><small class="stamp">Priority</small></div>
  <div id="priority">${priorityCard(s)}</div>
  <div class="promotion">
- <div class="spread"><h3>${icon('award', 20)} ${s.post === 7 ? 'Final report' : 'Next promotion'}</h3>${btn('career', icon('circle-help', 17), 'link', 'aria-label="About promotions"')}</div>
- ${bar(o.done, goal, 'careerbar')}<div class="spread"><span>${s.post < 7 ? m.posts[s.post + 1][1] : 'Retirement'}</span><b>${amount('toward', fmt(Math.floor(o.done)))} / ${fmt(goal)}</b></div></div>
+ ${btn('career', icon('award', 16) + (s.post < 7 ? m.posts[s.post + 1][1] : 'Final report') + icon('chevron-right', 14), 'link', 'aria-label="About promotions"')}
+ ${bar(o.done, goal, 'careerbar')}<b>${amount('toward', fmt(Math.floor(o.done)))} / ${fmt(goal)}</b></div>
  </aside>
  ${operations(s, o)}
  ${feature(s)}
@@ -138,7 +127,7 @@ export function desk(s) {
 }
 export function departments(s) {
   return `<div class="sectiontop"><h2>Case directory</h2><small>${m.totalWins(s)} solved</small></div>
- <div class="directory">${games.map(([title, ico, cat], i) => `<button class="paper gamecard" data-a="game-${i}"><span class="deptart" style="background-image:url(art/cases/s${i}.webp)">${sprite(props[i])}</span><span><small>${cat}</small><b>${title}</b><span>${s.games[i] ? 'Resume' : 'Level'} ${pad(s.wins[i] + 1)} ${s.wins[i] ? ' · ★ ' + s.stars[i].reduce((a, b) => a + b, 0) : ''}</span></span>${icon(s.games[i] ? 'circle-play' : 'chevron-right')}</button>`).join('')}</div>
+ <div class="directory">${games.map(([title, , cat], i) => `<button class="paper gamecard" data-a="game-${i}"><span class="deptart" style="background-image:url(art/cases/s${i}.webp)"></span><span class="deptname"><small>${cat}</small><b>${title}</b></span><span class="deptstatus">${s.games[i] ? 'Resume' : 'Level'} ${pad(s.wins[i] + 1)} ${s.wins[i] ? ' · ★ ' + s.stars[i].reduce((a, b) => a + b, 0) : ''}</span>${icon(s.games[i] ? 'circle-play' : 'chevron-right')}</button>`).join('')}</div>
  <p class="aside">Each win adds 0.5% to office speed for good. All cases pay your current office and any active contract. Unfinished cases stay here.</p>
  <details class="mastery paper"><summary>Department mastery</summary><p>Earn a permanent bonus at 5, 25 and 100 wins in each game.</p>${games.map(([name], i) => `<div class="spread"><strong>${name} · ${s.wins[i]}</strong><span>${m.specialties[i][0]} · ${fmt(m.specialty(s, i) * 100)}% earned</span></div>`).join('')}</details>`
 }
