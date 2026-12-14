@@ -5,6 +5,8 @@ import { icon, btn, fmt, money, time, go } from './ui.js'
 import { games, newCase, play, stars } from './cases.js'
 import {
   playView,
+  face,
+  describe,
   field,
   carousel,
   manual,
@@ -16,7 +18,7 @@ import {
   sky,
 } from './play.js'
 import { trajectory } from './routes.js'
-import { invest, postOffice, mailDelay, upgrades, price } from './mail.js'
+import { nightShift, invest, postOffice, mailDelay, upgrades, price } from './mail.js'
 import { bindGestures } from './touch.js'
 let practice = null,
   running = false,
@@ -25,7 +27,10 @@ let practice = null,
 const active = () => practice || s.games[current]
 function putGame(g) {
   if (practice) practice = g
-  else s.games[current] = g
+  else {
+    s.games[current] = g
+    ;(s.lastMoves ??= Array(10).fill(null))[current] = undo.at(-1) ?? null
+  }
 }
 
 const $ = (sel) => document.querySelector(sel),
@@ -93,7 +98,15 @@ function validate(raw) {
     !int(d.postal.delivered, 1e12)
   )
     throw Error()
-  d.games.forEach((g, i) => {
+  if (d.postal.times && !list(d.postal.times, 3, 1e9)) throw Error()
+  if (!int(d.postal.pace ?? 0, 2)) throw Error()
+  if (
+    !Array.isArray(d.records) ||
+    d.records.length !== 10 ||
+    !d.records.every((row) => Array.isArray(row) && row.every((n) => n === null || int(n, 1e9)))
+  )
+    delete d.records
+  function validateCase(g, i) {
     if (g === null) return
     if (
       g.id !== i ||
@@ -109,7 +122,7 @@ function validate(raw) {
         d.games[i] = null
         return
       }
-      const prev = { ...newCase(i, g.level), ...g, note: '', legacy: true }
+      const prev = { ...newCase(i, g.level, g.start, 2), ...g, note: '', legacy: true }
       if (i === 0) Object.assign(prev, { tape: Array(49).fill(0), wanted: -1 })
       if (i === 1) Object.assign(prev, { paths: [], clouds: [], wind: 0 })
       if (i === 3) prev.fixed = []
@@ -130,9 +143,9 @@ function validate(raw) {
       delete prev.tip
       d.games[i] = g = prev
     }
-    const sample = newCase(i, g.level)
+    const sample = newCase(i, g.level, g.start, g.edition)
     if (
-      g.edition !== 2 ||
+      ![2, 3].includes(g.edition) ||
       (g.n != null && (!int(g.n, 13) || g.n < 3 || (!g.legacy && sample.n !== g.n)))
     )
       throw Error()
@@ -142,6 +155,17 @@ function validate(raw) {
     if (sample.b && g.b.length !== (i === 5 ? g.n : g.n * g.n)) throw Error()
     if (i === 1 && !list(g.aim, 2, 100)) throw Error()
     playView(g, false, d.postal)
+  }
+  d.games.forEach((g, i) => validateCase(g, i))
+  d.lastMoves = d.games.map((g, i) => {
+    const p = d.lastMoves?.[i]
+    if (g && p && p.edition === g.edition && p.start === g.start && !p.stuck) {
+      try {
+        validateCase(p, i)
+        return p
+      } catch {}
+    }
+    return null
   })
   return d
 }
@@ -228,7 +252,11 @@ function navigate(dest, id = -1) {
   undo = []
   if (id >= 0) {
     s.last = id
-    s.games[id] ??= newCase(id, s.wins[id])
+    if (!s.games[id]) {
+      s.games[id] = newCase(id, s.wins[id])
+      if (s.lastMoves) s.lastMoves[id] = null
+    } else if (s.lastMoves?.[id]) undo = [s.lastMoves[id]]
+    if (id === 2) s.games[id].pace = s.postal.pace ?? 0
   }
   render()
   window.scrollTo(0, 0)
@@ -275,12 +303,15 @@ function stopMail() {
   running = false
 }
 function startMail(d) {
+  active().pace = s.postal.pace ?? 0
   if (!running) {
     running = true
     render()
   }
   if (d != null && turns.length < 2 && Math.abs((turns.at(-1) ?? active().dir) - d) !== 2)
     turns.push(d)
+  const buffer = $('.steering')
+  if (buffer) buffer.textContent = turns.map((i) => '↑→↓←'[i]).join('')
   if (!timer) mailBeat()
 }
 function mailBeat() {
@@ -300,10 +331,14 @@ function mailBeat() {
       chime(155)
       render()
     }
+  } else if (g.pace === 2) {
+    stopMail()
+    render()
   } else {
     $('#surface').innerHTML = field(g)
     $('#caseStats').innerHTML = stats(g)
-    $('.cue').textContent = advice(g, true)
+    $('.steering').textContent = turns.map((i) => '↑→↓←'[i]).join('')
+    $('.cue').textContent = g.note || advice(g, true)
     if (score !== g.score)
       bump($('.objective b'), [{ scale: 1.25, color: '#b84521' }, { scale: 1 }])
     timer = setTimeout(mailBeat, mailDelay(g))
@@ -336,8 +371,34 @@ const mailbag = [
   'A small cat has taken charge of the night shift. Productivity is up.',
   'We have recovered the original copy of this memo. It says something else.',
 ]
+const units = [
+  'moves',
+  'flights',
+  'streets',
+  'turns',
+  'swipes',
+  'entries',
+  'files',
+  'slides',
+  'ticks',
+  'guesses',
+]
 function report(g) {
   const id = g.id
+  if (g.night && g.end === 'won') {
+    const idx = [12, 48, 96].indexOf(g.level)
+    const times = s.postal.times
+    times[idx] = Math.min(times[idx] || Infinity, g.steps)
+    navigate('departments')
+    dialog(
+      'Night mail delivered',
+      `<p>Several letters arrived yesterday. The clocks have been notified.</p><div class="receipt">${g.steps} streets · Best ${times[idx]}</div>` +
+        btn('game-2', 'Resume day shift', 'primary wide') +
+        btn('close', 'Departments', 'sub wide'),
+      'Dead Letter Office',
+    )
+    return
+  }
   if (g.end === 'won') {
     const rating = stars(g),
       row = s.stars[id]
@@ -354,6 +415,20 @@ function report(g) {
       if (m.milestones.includes(s.wins[id]))
         reward +=
           ' <br>Mastery · ' + m.specialties[id][0] + ' +' + fmt(m.specialties[id][1] * 100) + '%'
+    }
+    if (!again && s.lastMoves) s.lastMoves[id] = null
+    if (g.edition >= 3 && g.level < 120 && !g.help) {
+      const records = (s.records ??= Array.from({ length: 10 }, () => []))[id]
+      const best = records[g.level]
+      records[g.level] = Math.min(best ?? Infinity, g.steps)
+      const unit = units[id]
+      reward +=
+        '<br>' +
+        g.steps +
+        ' ' +
+        unit +
+        ' · ' +
+        (best != null && g.steps < best ? 'Personal best!' : 'Best ' + records[g.level])
     }
     navigate('departments')
     const memo =
@@ -394,7 +469,7 @@ async function animateMove(g, old, x, y) {
   const cells = document.querySelectorAll('#surface [data-cell]')
   if (g.id === 0 && (g.frames || g.note.startsWith('Make a line'))) {
     const [a, b] = Number.isInteger(y) ? [x, y] : [old.sel, x]
-    if (cells[a] && cells[b]) {
+    if (a !== b && cells[a] && cells[b]) {
       const invalid = !g.frames
       for (const [i, j] of [
         [a, b],
@@ -415,6 +490,31 @@ async function animateMove(g, old, x, y) {
   if (g.frames) {
     for (const [j, f] of g.frames.slice(0, 8).entries()) {
       $('.carousel').outerHTML = carousel({ ...g, ...f })
+      if (f.stops?.length) {
+        const items = document.querySelectorAll('.gem')
+        for (const [index, stop] of f.stops.entries()) {
+          const from = items[f.origins[index]].getBoundingClientRect(),
+            to = items[stop].getBoundingClientRect()
+          const dx = from.left - to.left,
+            dy = from.top - to.top
+          const ticket = document.createElement('span')
+          ticket.className = 'dispatch'
+          ticket.textContent = 'P'
+          items[stop].append(ticket)
+          items[stop].style.zIndex = 6
+          bump(
+            ticket,
+            [
+              { translate: dx + 'px ' + dy + 'px', rotate: '-15deg' },
+              { translate: dx / 2 + 'px ' + (dy / 2 - 24) + 'px', scale: 1.25 },
+              { translate: '0 0', rotate: '10deg' },
+            ],
+            200,
+          )
+        }
+        chime(988)
+        await wait(195)
+      }
       chime(440 * 1.12 ** j)
       await wait(130)
       document.querySelectorAll('.gem').forEach((el, i) => {
@@ -450,6 +550,8 @@ async function animateMove(g, old, x, y) {
     }
     for (const j of g.fx.clear) cells[j].classList.add('clearing')
     chime(790)
+    if (g.score - old.score > 1) setTimeout(() => chime(988), 55)
+    if (old.leftClip && !g.leftClip) setTimeout(() => chime(1185), 105)
     await wait(180)
   }
   if (g.id === 9 && g.score > old.score) {
@@ -493,7 +595,7 @@ async function gameAction(act, x, y) {
     play(g, act, x, y)
     if (
       g.steps !== old.steps ||
-      ['clue', 'exclude'].includes(act) ||
+      ['clue', 'exclude', 'pin', 'trim', 'rewind'].includes(act) ||
       (g.id === 8 && act === 'trace')
     ) {
       undo.push(old)
@@ -507,7 +609,7 @@ async function gameAction(act, x, y) {
             ? 195
             : 400 + (g.steps % 5) * 28,
       )
-    await animateMove(g, old, x, y)
+    await animateMove(g, old, x, act === 'send' ? x : y)
     const fx = g.fx
     delete g.frames
     delete g.fx
@@ -519,6 +621,7 @@ async function gameAction(act, x, y) {
         offset = $('.cluelist')?.scrollTop
       $('#surface').innerHTML = field(g)
       if (offset) $('.cluelist').scrollTop = offset
+      if (g.evidence?.length) $('.cluelist .evidence')?.scrollIntoView({ block: 'nearest' })
       $('#caseStats').innerHTML = stats(g)
       $('.cue').textContent = g.note || advice(g, false)
       $('[data-a="undo"]').disabled = !undo.length
@@ -527,7 +630,10 @@ async function gameAction(act, x, y) {
       if (g.id === 3 && old.b[x] !== g.b[x])
         bump(
           document.querySelectorAll('.track')[x],
-          [{ transform: 'rotate(-90deg)' }, { transform: 'rotate(0)' }],
+          [
+            { transform: act === 'reverse' ? 'rotate(90deg)' : 'rotate(-90deg)' },
+            { transform: 'rotate(0)' },
+          ],
           150,
         )
       if (g.id === 5 && act === 'mark')
@@ -635,7 +741,7 @@ function action(code) {
       'Finish without a bump',
       'Use up to ' + g.par + ' turns',
       'Use up to ' + Math.floor(g.par) + ' swipes',
-      'Assign each owner once',
+      g.proof ? 'Solve without hints' : 'Assign each owner once',
       'Use up to ' + g.par + ' files',
       'Match par',
       'Use up to ' + g.par + ' ticks in total',
@@ -647,7 +753,18 @@ function action(code) {
         manual(g) +
         '</p><div class="receipt">' +
         targets[current] +
-        ' for three stars.</div><p class="fine">Hints cost one star each, down to one. A single star opens the next level.</p>' +
+        ' for three stars.</div><p class="fine">' +
+        (s.records?.[current]?.[g.level] != null
+          ? 'Best unassisted · ' + s.records[current][g.level] + ' ' + units[current] + '. '
+          : '') +
+        (g.edition < 3
+          ? 'This case started on the previous release. Finish or restart it to use the new rules. '
+          : g.id === 7
+            ? 'Direction hints cost one star. '
+            : g.id === 2
+              ? ''
+              : 'Hints cost one star each. ') +
+        'A single star opens the next level.</p>' +
         btn('close', 'Got it', 'primary wide'),
       games[current][0],
     )
@@ -667,6 +784,71 @@ function action(code) {
     }
     dialog('Postal upgrades', postalPanel(s), 'Dead Letter Office')
   }
+  if (
+    a === 'restorepost' &&
+    current === 2 &&
+    !s.postal.times &&
+    s.postal.ranks[0] &&
+    s.postal.ink >= 60
+  ) {
+    s.postal.ink -= 60
+    s.postal.times = [0, 0, 0]
+    render()
+    dialog('Branch reopened', postalPanel(s), 'Dead Letter Office')
+  }
+  if (a === 'night' && current === 2 && s.postal.times) {
+    modal.close()
+    practice = nightShift(newCase(2, [12, 48, 96][i]))
+    practice.pace = s.postal.pace ?? 0
+    render()
+  }
+  if (a === 'pace' && current === 2) {
+    s.postal.pace = ((s.postal.pace ?? 0) + 1) % 3
+    active().pace = s.postal.pace
+    active().note = ''
+    render()
+    dialog('Postal upgrades', postalPanel(s), 'Dead Letter Office')
+  }
+  if (a === 'inspect' && current === 9) {
+    const g = active()
+    const portrait = (id, title) =>
+      `<div><strong>${title}</strong>${face(id)}<small>${describe(id)}</small></div>`
+    dialog(
+      'Inspect portrait',
+      `<div class="compare">${g.twins ? '' : portrait(g.neighbor >= 0 ? g.neighbor : g.find, g.neighbor >= 0 ? 'Neighbor' : 'Ticket')}${portrait(i, 'In the crowd')}</div><p>${g.neighbor >= 0 ? advice(g) : 'No guess spent.'}</p>` +
+        btn('close', 'Back to the crowd', 'primary wide'),
+      games[current][0],
+    )
+  }
+  if (a === 'bookmark' && current === 7) {
+    const g = active()
+    if (!v)
+      dialog(
+        'Yard bookmark',
+        '<p>Remember this position to try a different route.</p>' +
+          btn('bookmark-set', 'Save slide ' + g.steps, 'primary wide') +
+          (g.bookmark
+            ? btn('bookmark-return', 'Return to slide ' + g.bookmark.steps, 'sub wide')
+            : '') +
+          btn('close', 'Keep playing', 'sub wide'),
+        games[current][0],
+      )
+    else {
+      if (v === 'set') g.bookmark = { boxes: structuredClone(g.boxes), steps: g.steps }
+      else if (g.bookmark) {
+        undo.push(structuredClone(g))
+        g.boxes = structuredClone(g.bookmark.boxes)
+        g.steps = g.bookmark.steps
+        delete g.tip
+        delete g.openings
+        delete g.askedAt
+      }
+      g.note = v === 'set' ? 'Position saved.' : 'Back at slide ' + g.steps + '.'
+      putGame(g)
+      modal.close()
+      render()
+    }
+  }
   if (a === 'map')
     dialog(
       'Level map',
@@ -679,7 +861,7 @@ function action(code) {
   if (a === 'level' && i <= s.wins[current]) {
     modal.close()
     practice = i < s.wins[current] ? newCase(current, i) : null
-    undo = []
+    undo = !practice && s.lastMoves?.[current] ? [s.lastMoves[current]] : []
     render()
   }
   if (a === 'undo' && undo.length) {
@@ -705,11 +887,14 @@ function action(code) {
     )
   } else if (a === 'restart' || a === 'reset') {
     modal.close()
-    putGame(newCase(current, active().level))
     undo = []
+    const fresh = newCase(current, active().level)
+    if (current === 2) fresh.pace = s.postal.pace ?? 0
+    putGame(active().night ? nightShift(fresh) : fresh)
     render()
   }
   if (a === 'partial') {
+    if (s.lastMoves) s.lastMoves[current] = null
     m.finish(s, current, false)
     navigate('departments')
     toast('Partial payment filed.')
@@ -913,6 +1098,12 @@ $('#file').onchange = async (e) => {
   e.target.value = ''
 }
 bindGestures(main, () => (busy || modal.open || current < 0 ? null : active()), gameAction, action)
+document.addEventListener('keydown', (e) => {
+  if (e.target.matches?.('[data-a="bookmark"]') && ['Enter', ' '].includes(e.key)) {
+    e.preventDefault()
+    action('bookmark')
+  }
+})
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-a]')
   if (el) {

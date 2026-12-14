@@ -1,3 +1,17 @@
+import picks from './campaign.js'
+import {
+  railStart,
+  service,
+  railHint,
+  refineClues,
+  reason,
+  order,
+  packStart,
+  promenade,
+  clockLesson,
+  weather,
+  mailRoute,
+} from './lessons.js'
 import selected from './selection.js'
 import { range, rand, rot, shuffle, adj } from './random.js'
 import { hint, luggage, carouselStart } from './sorting.js'
@@ -97,7 +111,7 @@ export const theme = (id, level) => sets[id].split('|')[Math.floor(level / 12) %
 export const props = [0, 6, 8, 9, 7, 10, 11, 13, 12, 14]
 export const backdrop = (g) => (g.id === 1 ? [1, 10, 11][g.chapter % 3] : g.id)
 export const rawSeed = (i, k) => (Math.imul(k + 1, 2654435761) ^ Math.imul(i + 1, 514229)) >>> 0
-export const seedFor = (i, k) => selected[i]?.[k] ?? rawSeed(i, k)
+export const seedFor = (i, k) => picks[i]?.[k] ?? rawSeed(i, k)
 function crowd(g) {
   const all = shuffle(g, range(160))
   g.find = all.pop()
@@ -113,12 +127,12 @@ function crowd(g) {
   }
   g.misses = []
 }
-export function newCase(id, level = 0, seed = seedFor(id, level)) {
+export function newCase(id, level = 0, seed = seedFor(id, level), edition = 3) {
   const chapter = Math.floor(level / 12) % 10,
     k = level % 12
   const g = {
     id,
-    edition: 2,
+    edition,
     chapter,
     seed,
     start: seed,
@@ -135,19 +149,22 @@ export function newCase(id, level = 0, seed = seedFor(id, level)) {
       break
     case 1:
       flight(g)
+      if (edition >= 3) weather(g)
       break
     case 2:
       mailStart(g)
+      if (edition >= 3) mailRoute(g)
       g.par = 0
       break
     case 3:
       g.n = Math.min(6, 3 + Math.floor((chapter + Number(k > 7)) / 2))
       roads(g)
+      if (edition >= 3) railStart(g)
       break
     case 4: {
       g.n = chapter >= 6 || (chapter >= 3 && k % 3) ? 5 : 4
       g.target = 2 ** Math.min(9, 5 + Math.floor(chapter / 2) + Number(k >= 7))
-      g.bay = selected.bays?.[level] ?? -1
+      g.bay = edition >= 3 ? -1 : (selected.bays?.[level] ?? -1)
       g.b = range(g.n ** 2).fill(0)
       if (chapter > 0 && k % 4 !== 1) {
         g.b[1 + rand(g, g.n - 2) + g.n * (1 + rand(g, g.n - 2))] = -1
@@ -156,11 +173,13 @@ export function newCase(id, level = 0, seed = seedFor(id, level)) {
       g.next = 2
       for (let i = 0; i < 2 + (k % 3); i++) spawn(g)
       g.par = g.target * 0.86 + 10
+      if (edition >= 3) order(g)
       break
     }
     case 5:
       g.n = chapter === 0 && k < 5 ? 3 : chapter < 3 ? 4 : 5
       createLogic(g)
+      if (edition >= 3) refineClues(g)
       g.par = g.n
       break
     case 6: {
@@ -175,10 +194,16 @@ export function newCase(id, level = 0, seed = seedFor(id, level)) {
       }
       draw(g)
       g.par = g.target * 3
+      if (edition >= 3) packStart(g)
       break
     }
     case 7: {
-      const [code, par] = docks[level % 120]
+      const [code, par] =
+        docks[
+          edition >= 3
+            ? ({ 11: 49, 49: 11, 23: 52, 52: 23 }[level % 120] ?? level % 120)
+            : level % 120
+        ]
       g.n = 6
       g.boxes = freight(code)
       g.par = par
@@ -186,6 +211,7 @@ export function newCase(id, level = 0, seed = seedFor(id, level)) {
     }
     case 8:
       clocks(g)
+      if (edition >= 3) clockLesson(g)
       break
     case 9:
       g.twins = level >= 4 && k % 3 === 1
@@ -194,6 +220,7 @@ export function newCase(id, level = 0, seed = seedFor(id, level)) {
       g.left = 4
       g.par = g.target
       crowd(g)
+      if (edition >= 3 && !g.twins) promenade(g)
       break
   }
   return g
@@ -203,15 +230,21 @@ export function assist(g) {
   switch (g.id) {
     case 0:
       g.tip = hint(g)
-      g.note = 'Swap the two glowing items.'
+      g.note = g.tip?.[0] === g.tip?.[1] ? 'Tap the marked Porter.' : 'Swap the two glowing items.'
       break
     case 1: {
-      const a = g.paths.find((aim) => g.parcels.some((p) => touches(arc(aim, g.wind), p)))
+      const a = g.shut
+        ? g.paths[0]
+        : g.paths.find((aim) => g.parcels.some((p) => touches(arc(aim, g.wind), p)))
       g.tip = a ?? g.parcels[0]
       g.note = 'Move the crosshair into the gold ring.'
       break
     }
     case 3:
+      if (g.pins) {
+        railHint(g)
+        break
+      }
       g.tip = g.b.findIndex((v, i) => v !== g.solution[i])
       g.note = 'Turn the marked section.'
       break
@@ -220,6 +253,10 @@ export function assist(g) {
       g.note = 'Try a swipe ' + dirNames[g.tip] + '.'
       break
     case 5: {
+      if (g.proof) {
+        reason(g)
+        break
+      }
       const i = g.b.findIndex((v, i) => v !== g.answer[i])
       g.tip = [i, g.answer[i]]
       g.note = 'Check the highlighted owner and item.'
@@ -230,12 +267,24 @@ export function assist(g) {
       if (g.tip) g.sel = g.tip[0]
       g.note = 'Try the outlined space.'
       break
-    case 7:
-      g.tip = solve(g.boxes)?.hint
+    case 7: {
+      const plan = solve(g.boxes, 22000, g.edition >= 3)
+      g.tip = plan?.hint
+      if (g.edition >= 3 && g.tip && g.askedAt !== g.steps) {
+        g.askedAt = g.steps
+        g.tip = [g.tip[0], 0]
+        g.openings = plan.choices
+        g.note =
+          plan.choices.length > 1
+            ? 'Any marked crate can start a shortest route.'
+            : 'Try the marked crate. Hint again for direction.'
+        break
+      }
       g.note = g.tip
         ? 'Slide the marked crate ' + Math.abs(g.tip[1]) + ' spaces.'
         : 'Undo a move to open the route.'
       break
+    }
     case 8: {
       const route = clockRoute(g)
       g.tip = route
@@ -252,14 +301,22 @@ export function play(g, act, x, y) {
   if (g.end) return
   g.note = ''
   delete g.tip
+  delete g.openings
+  delete g.evidence
   delete g.fx
   if (act === 'hint') {
     assist(g)
-    g.help++
+    if (!(g.id === 7 && g.tip?.[1] === 0)) g.help++
     return
   }
   switch (g.id) {
     case 0:
+      if (act === 'send') {
+        g.sel = -1
+        g.address = y
+        luggage(g, x)
+        break
+      }
       if (act === 'swap') {
         g.sel = x
         luggage(g, y)
@@ -276,13 +333,23 @@ export function play(g, act, x, y) {
     case 2:
       return mailStep(g, x, y || [0, 0, 0, 0])
     case 3:
+      if (g.pins && act === 'pin' && !g.fixed.includes(x)) {
+        if (g.pins.includes(x)) g.pins.splice(g.pins.indexOf(x), 1)
+        else g.pins.push(x)
+        g.note = g.pins.includes(x) ? 'Track pinned · Hold to release.' : 'Track released.'
+        break
+      }
+      if (g.pins?.includes(x)) {
+        g.note = 'Hold to release the pin.'
+        break
+      }
       if (g.fixed.includes(x)) {
         g.note = 'This track is riveted in place.'
         break
       }
       if (g.b[x] !== 15) g.steps++
-      g.b[x] = rot(g.b[x])
-      if (network(g).size === g.b.length) g.end = 'won'
+      g.b[x] = act === 'reverse' ? rot(rot(rot(g.b[x]))) : rot(g.b[x])
+      if (service(g).ok) g.end = 'won'
       break
     case 4:
       slide(g, x)
@@ -292,6 +359,15 @@ export function play(g, act, x, y) {
         g.cross[x] = !g.cross[x]
         break
       }
+      if (g.proof && act === 'mark' && g.b.includes(y) && g.b[x] !== y) {
+        const prev = g.b.indexOf(y)
+        if (g.replace !== x * g.n + y) {
+          g.replace = x * g.n + y
+          g.note = g.names[prev] + ' has this. Tap again to reassign.'
+          break
+        }
+      }
+      delete g.replace
       const k = x * g.n + y
       if (act === 'exclude') {
         if (g.b[x] === y) g.b[x] = -1
@@ -325,6 +401,21 @@ export function play(g, act, x, y) {
       break
     }
     case 8: {
+      if (act === 'rewind') {
+        g.draft = g.echo.slice()
+        g.replay = false
+        g.echo = []
+        g.path = g.path.slice(0, Math.min(x, g.path.length - 1))
+        g.steps = g.path.length
+        g.note = 'Gold route reopened · Continue from the clerk.'
+        break
+      }
+      if (act === 'trim') {
+        const line = g.replay ? g.echo : g.path
+        line.splice(x)
+        g.steps = g.echo.length + g.path.length
+        break
+      }
       if (act === 'trace' || act === 'clock') {
         if (act === 'clock') {
           x = [x]
@@ -348,16 +439,29 @@ export function play(g, act, x, y) {
       if (x === g.find) {
         g.score++
         if (g.score >= g.target) g.end = 'won'
+        else if (g.lineup) promenade(g)
         else crowd(g)
       } else {
         g.misses.push(x)
         g.left--
-        g.note = 'Close. Check the details.'
-        if (!g.left) g.end = 'lost'
+        g.note =
+          g.neighbor >= 0 ? 'One seat ' + g.side + ' of the portrait.' : 'Close. Check the details.'
+        if (!g.left && g.edition >= 3) {
+          g.left = 4
+          g.help++
+          assist(g)
+        } else if (!g.left) g.end = 'lost'
       }
   }
 }
 export function stars(g) {
-  const clean = g.id === 2 ? g.bumps === 0 : g.id === 0 ? g.left >= 2 : g.steps <= g.par
+  const clean =
+    g.edition >= 3 && g.id === 5
+      ? true
+      : g.id === 2
+        ? g.bumps === 0
+        : g.id === 0
+          ? g.left >= 2
+          : g.steps <= g.par
   return Math.max(1, 3 - Number(!clean) - Math.min(2, g.help))
 }

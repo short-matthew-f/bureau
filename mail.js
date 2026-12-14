@@ -18,7 +18,8 @@ export function invest(s, i) {
   s.postal.ranks[i]++
   return true
 }
-export const mailDelay = (g) => Math.max(158, 315 - 12 * g.chapter - 4 * (g.level % 6))
+export const mailDelay = (g) =>
+  (g.pace === 1 ? 1.7 : 1) * Math.max(158, 315 - 12 * g.chapter - 4 * (g.level % 6))
 export function mailStart(g) {
   const n = (g.n = g.chapter < 4 ? 11 : 13),
     h = (n * n - 1) / 2
@@ -41,7 +42,11 @@ export function mailStart(g) {
 }
 function stock(g) {
   const empty = range(g.n * g.n).filter(
-    (i) => !g.walls.includes(i) && !g.body.includes(i) && !g.food.some((f) => f.p === i),
+    (i) =>
+      ![g.gate, g.depot, g.bag, g.plate].includes(i) &&
+      !g.walls.includes(i) &&
+      !g.body.includes(i) &&
+      !g.food.some((f) => f.p === i),
   )
   while (empty.length && g.food.length < 3 + (g.level % 3 === 2 ? 1 : 0)) {
     const [p] = empty.splice(rand(g, empty.length), 1)
@@ -53,19 +58,55 @@ export function neighbor(p, n, d) {
     y = Math.floor(p / n)
   return ((x + [0, 1, 0, -1][d] + n) % n) + n * ((y + [-1, 0, 1, 0][d] + n) % n)
 }
+export function nightShift(g) {
+  // Use the familiar side streets in reverse. Each circuit must actually
+  // deliver the express bag, even if the ordinary letter quota is met first.
+  g.night = true
+  ;[g.depot, g.bag] = [g.bag, g.depot]
+  ;[g.gate, g.plate] = [g.plate, g.gate]
+  g.walls = g.walls.filter(
+    (v) =>
+      Math.abs((v % g.n) - (g.gate % g.n)) +
+        Math.abs(Math.floor(v / g.n) - Math.floor(g.gate / g.n)) >
+      2,
+  )
+  g.note = 'Meet the mail quota and deliver the red case.'
+  return g
+}
 export function mailStep(g, d, ranks) {
   const n = g.n,
     head = neighbor(g.body[0], n, d)
   if (head === g.body[1]) return false
+  if (head === g.gate && !g.body.includes(g.plate)) {
+    g.note = 'Gate closed · Hold the switch with your tail.'
+    return false
+  }
   if (g.body.slice(0, -1).includes(head) || g.walls.includes(head)) {
     g.bumps++
     g.body.splice(3)
+    if (g.cargo) {
+      g.cargo = 0
+      g.pendingFolds = 0
+    }
     g.note = 'Mail held safely. Swipe to take another street.'
     return false
   }
   g.dir = d
   g.steps++
   g.body.unshift(head)
+  const loading = g.cargo === 1 || (g.bag === head && !g.cargo && !g.express)
+  if (g.bag === head && !g.cargo && !g.express) {
+    g.cargo = 1
+    g.note = 'Express bag · Deliver to the post office.'
+  } else if (g.cargo === 1) g.cargo = 2
+  if (g.cargo && head === g.depot) {
+    g.express = 1
+    g.bonus += 3
+    g.body.length = Math.max(4, g.body.length - g.cargo - (g.pendingFolds || 0))
+    g.pendingFolds = 0
+    g.cargo = 0
+    g.note = 'Express delivered · +3 postmarks'
+  }
   const magnet = ranks[1] && g.steps % (7 - ranks[1]) === 0
   const letter =
     g.food.find((f) => f.p === head) ||
@@ -74,9 +115,13 @@ export function mailStep(g, d, ranks) {
     g.score += letter.value
     g.bonus += letter.value * (1 + ranks[3])
     g.food = g.food.filter((f) => f !== letter)
-    if (g.score % 3 === 0) g.body.length = Math.max(3, g.body.length - ranks[2])
+    if (g.edition >= 3) g.letters++
+    if ((g.edition >= 3 ? g.letters : g.score) % 3 === 0) {
+      if (g.cargo) g.pendingFolds = (g.pendingFolds || 0) + ranks[2]
+      else g.body.length = Math.max(3, g.body.length - ranks[2])
+    }
     stock(g)
-    if (g.score >= g.target) g.end = 'won'
-  } else g.body.pop()
+  } else if (!loading) g.body.pop()
+  if (g.score >= g.target && (!g.night || g.express)) g.end = 'won'
   return true
 }

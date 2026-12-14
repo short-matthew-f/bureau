@@ -9,15 +9,23 @@ export function clockRoute(g, second = g.replay) {
   const queue = [[pos, [], token < 0]],
     seen = new Set()
   for (const [v, path, got] of queue) {
-    if (v === goal && got) return path
+    if (v === goal && got && (second || !g.handOff || path.length >= g.handOff)) return path
     if (path.length >= g.turns) continue
     const choices = adj(v, g.n)
     if (second) choices.push(v)
     for (const next of choices) {
       if (next < 0 || g.walls.includes(next) || next === g.pads[+!second]) continue
+      if (
+        !second &&
+        g.handOff &&
+        ((path.length + 1 === g.handOff && next !== g.plate) ||
+          (path.length < g.handOff && next === goal))
+      )
+        continue
       if (second && next === g.path[path.length]) continue
+      if (second && next === g.door && !gateOpen(g, path.length)) continue
       const has = got || next === token,
-        key = next + '-' + has + '-' + (second ? path.length : '')
+        key = next + '-' + has + '-' + (second || g.handOff ? path.length : '')
       if ((next === goal && !has) || seen.has(key)) continue
       seen.add(key)
       queue.push([next, path.concat(next), has])
@@ -51,6 +59,8 @@ export function clocks(g) {
     break
   }
 }
+export const gateOpen = (g, beat) =>
+  beat > 0 && g.path[Math.min(g.path.length, beat) - 1] === g.plate
 export function moveClock(g, path) {
   for (const i of path) {
     const j = +g.replay,
@@ -62,6 +72,10 @@ export function moveClock(g, path) {
     const p = line.at(-1) ?? g.first
     if (i === p && !j) continue
     if ((i !== p && !adj(p, g.n).includes(i)) || g.walls.includes(i) || i === g.pads[1 - j]) break
+    if (j && i === g.door && !gateOpen(g, line.length)) {
+      g.note = 'Gold must stand on the switch one beat earlier.'
+      break
+    }
     if (j && g.path[line.length] === i) {
       g.note = 'Your paths collide. Tap your clerk to wait a beat.'
       break
@@ -76,7 +90,25 @@ export function moveClock(g, path) {
       if (j) g.end = 'won'
       else {
         g.replay = true
-        g.note = 'First route saved. Trace the blue one.'
+        g.note =
+          g.door != null
+            ? 'Gold on ▣ opens Ⅱ one beat later.'
+            : 'First route saved. Trace the blue one.'
+        if (g.draft?.length) {
+          const old = g.draft
+          delete g.draft
+          for (const cell of old) {
+            const before = g.echo.length
+            moveClock(g, [cell])
+            if (g.echo.length === before) {
+              g.note =
+                'Blue stops at beat ' + (before + 1) + '. ' + (g.note || 'Change the next step.')
+              break
+            }
+            if (g.end) break
+          }
+          if (g.echo.length === old.length) g.note = 'Blue route restored · Continue from here.'
+        }
       }
       break
     }
@@ -143,12 +175,18 @@ export function trajectory(g) {
     i = path.findIndex((p) => p[0] > 100 || g.clouds.some((c) => touches([p], c, 6)))
   return i < 0 ? path : path.slice(0, i)
 }
+export function pickup(g, path, p) {
+  return touches(path, p) && !(g.shut && p[0] === g.covered[0] && p[1] === g.covered[1])
+}
 export function launch(g) {
   g.left--
   g.steps++
   const path = trajectory(g)
   const prev = g.parcels.length
-  g.parcels = g.parcels.filter((p) => !touches(path, p))
+  g.parcels = g.parcels.filter((p) => !pickup(g, path, p))
+  g.lastAim = g.aim.slice()
+  const opened = g.shut && touches(path, g.cord)
+  if (opened) g.shut = false
   g.score += prev - g.parcels.length
   g.note =
     prev === g.parcels.length
@@ -156,6 +194,7 @@ export function launch(g) {
       : prev - g.parcels.length > 1
         ? 'Double delivery!'
         : 'Parcel secured.'
+  if (opened) g.note = 'Awning raised · Lower parcel released.'
   if (!g.parcels.length) g.end = 'won'
   else if (!g.left) g.end = 'lost'
 }

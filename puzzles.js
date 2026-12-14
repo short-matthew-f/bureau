@@ -233,9 +233,9 @@ export const lines = range(7).flatMap((r) => [
 ])
 export function fileHint(g) {
   let best = -Infinity,
-    pick
-  g.tray.forEach((v, t) => {
-    if (v < 0) return
+    pick = undefined
+  for (const [t, v] of g.tray.entries()) {
+    if (v < 0) continue
     for (let i = 0; i < 49; i++)
       if (fits(g, i, v)) {
         const b = [...g.b]
@@ -250,12 +250,16 @@ export function fileHint(g) {
             )
           }, 0) +
           shapes[v].length * 8
+        const paired =
+          g.leftClip &&
+          g.clip.every((c) => lines.some((l) => l.includes(c) && l.every((j) => b[j])))
+        if (paired) return [t, i]
         if (score > best) {
           best = score
           pick = [t, i]
         }
       }
-  })
+  }
   return pick
 }
 export function file(g, i, t = g.sel) {
@@ -273,8 +277,14 @@ export function file(g, i, t = g.sel) {
     clear = [...new Set(full.flat())]
   g.score += full.length
   g.fx = { placed, clear }
+  if (g.leftClip && g.clip.every((i) => clear.includes(i))) {
+    g.leftClip = false
+    g.note = 'Cross reference filed · Both clips cleared!'
+  } else if (full.length > 1) g.note = full.length + ' drawers closed together.'
+  else if (g.leftClip && g.clip.some((i) => clear.includes(i)))
+    g.note = 'Both clips must clear in one move.'
   g.flags = g.flags.filter((i) => !clear.includes(i))
   for (const j of clear) g.b[j] = 0
-  if (g.score >= g.target && !g.flags.length) g.end = 'won'
+  if (g.score >= g.target && !g.flags.length && !g.leftClip) g.end = 'won'
   else if (!g.tray.some((v) => v >= 0 && g.b.some((_, i) => fits(g, i, v)))) g.end = 'lost'
 }

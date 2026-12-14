@@ -1,7 +1,8 @@
+import { forecast } from './sorting.js'
 import { travel } from './crates.js'
-import { fits, shapes } from './puzzles.js'
+import { fits, shapes, lines, slide } from './puzzles.js'
 import { sky, clocksBoard } from './play.js'
-import { moveClock, trajectory, touches, padAim, padMarker } from './routes.js'
+import { moveClock, trajectory, pickup, padAim, padMarker } from './routes.js'
 import { adj } from './random.js'
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
@@ -23,6 +24,9 @@ export function bindGestures(main, get, move, action) {
     state = null
     clearTimeout(p.hold)
     p.ghost?.remove()
+    clearForecast()
+    main.querySelectorAll('[data-arrival]').forEach((el) => delete el.dataset.arrival)
+    main.querySelectorAll('.complete').forEach((el) => el.classList.remove('complete'))
     if (p.node) p.node.style.translate = ''
     main
       .querySelectorAll('.preview,.dragging,.canceled')
@@ -41,7 +45,8 @@ export function bindGestures(main, get, move, action) {
     if (!g || state || !e.isPrimary || e.button !== 0 || !e.target.closest('.surface')) return
     const { id } = g
     if (
-      [3, 9].includes(id) ||
+      ([3, 9].includes(id) && !node) ||
+      (id === 8 && e.target.closest('.ticks')) ||
       (id === 6 && node?.dataset.pack == null) ||
       (id === 7 && !node) ||
       (id === 5 && node?.dataset.mark == null)
@@ -82,6 +87,13 @@ export function bindGestures(main, get, move, action) {
       p.preview = structuredClone(g)
       if (p.redraw) p.preview[g.replay ? 'echo' : 'path'] = []
     }
+    if ((id === 3 && g.pins) || id === 9)
+      p.hold = setTimeout(() => {
+        if (p !== state || p.drag) return
+        p.held = true
+        if (id === 3) move('pin', p.cell)
+        else action('inspect-' + p.cell)
+      }, 420)
     if (id === 5)
       p.hold = setTimeout(() => {
         if (p !== state || p.drag) return
@@ -93,6 +105,26 @@ export function bindGestures(main, get, move, action) {
     if (!p.touch) e.preventDefault()
     if (id === 1) update(e)
   })
+  const clearForecast = () =>
+    main.querySelectorAll('.wave,.ticket').forEach((el) => {
+      el.classList.remove('wave', 'ticket')
+      delete el.dataset.ticket
+    })
+  function markForecast(p, target) {
+    if (p.last === target) return
+    p.last = target
+    clearForecast()
+    main.querySelectorAll('.gem.preview').forEach((el) => el.classList.remove('preview'))
+    const f = forecast(p.g, p.cell, target)
+    if (!f) return
+    const cells = main.querySelectorAll('.gem')
+    for (const i of f.hit) cells[i].classList.add('wave')
+    for (const i of f.stops) cells[i].classList.add('preview')
+    for (const [i, v] of Object.entries(f.created)) {
+      cells[i].classList.add('ticket')
+      cells[i].dataset.ticket = ['', '↔', '↕', '✦', '✹', 'P'][Math.floor(v / 10)]
+    }
+  }
   function update(e) {
     const p = state
     if (!p || p.id !== e.pointerId || p.held) return
@@ -107,6 +139,16 @@ export function bindGestures(main, get, move, action) {
     if (p.drag || g.id === 1) {
       p.dir = vert ? (dy > 0 ? 2 : 0) : dx > 0 ? 1 : 3
       if (g.id === 0 && node) {
+        if (g.b[p.cell] >= 50) {
+          p.target =
+            x < 0 || y < 0 || x >= r.width || y >= r.height
+              ? -1
+              : Math.floor(x / step) + n * Math.floor(y / step)
+          markForecast(p, p.target)
+          return
+        }
+        if (g.locks?.[p.cell]) return
+        if (g.locks) markForecast(p, adj(p.cell, n)[p.dir])
         node.style.translate = vert
           ? '0 ' + clamp(dy, -step, step) + 'px'
           : clamp(dx, -step, step) + 'px 0'
@@ -131,13 +173,23 @@ export function bindGestures(main, get, move, action) {
         find('.plotArc').setAttribute('points', path.join(' '))
         main
           .querySelectorAll('.aimGrid em')
-          .forEach((el, i) => el.classList.toggle('on', touches(path, g.parcels[i])))
+          .forEach((el, i) => el.classList.toggle('on', pickup(g, path, g.parcels[i])))
         main
           .querySelectorAll('.delivery')
-          .forEach((el, i) => el.classList.toggle('caught', touches(path, g.parcels[i])))
+          .forEach((el, i) => el.classList.toggle('caught', pickup(g, path, g.parcels[i])))
         find('#sky').classList.toggle('canceled', p.cancel)
         const count = main.querySelectorAll('.delivery.caught').length
         find('#countFlight').textContent = p.cancel ? 'Release to cancel' : count + ' lined up'
+      }
+      if (g.id === 4 && g.edition >= 3 && p.last !== p.dir) {
+        p.last = p.dir
+        const sim = structuredClone(g)
+        slide(sim, p.dir)
+        main.querySelectorAll('.shelfbox').forEach((el, i) => {
+          el.classList.toggle('preview', !!sim.fx?.merges.includes(i))
+          if (i === sim.fx?.fresh) el.dataset.arrival = g.next
+          else delete el.dataset.arrival
+        })
       }
       if (g.id === 7) {
         const shift = clamp((p.vertical ? dy : dx) / step, ...p.bounds)
@@ -174,6 +226,13 @@ export function bindGestures(main, get, move, action) {
         p.ghost.style.top = (valid ? r.y + top * step : e.clientY - step * offsetY) + 'px'
         p.ghost.classList.toggle('invalid', !valid)
         main.querySelectorAll('.preview').forEach((v) => v.classList.remove('preview'))
+        main.querySelectorAll('.complete').forEach((el) => el.classList.remove('complete'))
+        if (valid) {
+          const placed = shapes[g.tray[p.slot]].map((k) => k + p.place)
+          for (const line of lines)
+            if (line.every((k) => g.b[k] || placed.includes(k)))
+              for (const k of line) find('[data-cell="' + k + '"]').classList.add('complete')
+        }
         if (valid)
           for (const offset of shapes[g.tray[p.slot]])
             find('[data-cell="' + (p.place + offset) + '"]').classList.add('preview')
@@ -215,6 +274,12 @@ export function bindGestures(main, get, move, action) {
       case 0: {
         if (!node) return
         if (distance < 14) return move('tile', cell)
+        if (g.b[cell] >= 50) {
+          if (p.target < 0 || p.target === cell) return
+          if (adj(cell, g.n).includes(p.target) && g.b[p.target] >= 10)
+            return move('swap', cell, p.target)
+          return move('send', cell, p.target)
+        }
         const to = adj(cell, g.n)[p.dir]
         if (to >= 0) move('swap', cell, to)
         break
@@ -225,6 +290,13 @@ export function bindGestures(main, get, move, action) {
       case 2:
         if (distance >= 12) move('dir', p.dir)
         else action('pause')
+        break
+      case 3:
+        if (!p.drag) move('rotate', cell)
+        else if (p.dir === 3 && g.pins) move('reverse', cell)
+        break
+      case 9:
+        if (!p.drag) move('face', cell)
         break
       case 4:
         if (distance >= 14) move('dir', p.dir)

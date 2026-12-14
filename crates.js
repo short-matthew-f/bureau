@@ -16,12 +16,20 @@ export function travel(boxes, id) {
   while (base + high + len < 6 && !taken.has(p + (high + len) * step)) high++
   return [low, high]
 }
-export function solve(boxes, budget = 22000) {
-  const paths = [{ boxes, first: null, depth: 0 }],
-    seen = new Set()
+export function solve(boxes, budget = 22000, compare = false) {
+  const paths = [{ boxes, first: null, depth: 0, starts: 0 }],
+    seen = new Map()
+  let result,
+    starts = 0
   for (let h = 0; h < paths.length && h < budget; h++) {
     const node = paths[h]
-    if (node.boxes[0].p === 16) return { hint: node.first, par: node.depth }
+    if (result && node.depth > result.par) break
+    if (node.boxes[0].p === 16) {
+      result ??= { hint: node.first, par: node.depth }
+      if (!compare) return result
+      starts |= node.starts
+    }
+    if (result) continue
     for (let j = 0; j < node.boxes.length; j++) {
       const [a, b] = travel(node.boxes, j),
         unit = node.boxes[j]
@@ -30,10 +38,24 @@ export function solve(boxes, budget = 22000) {
           const changed = node.boxes.slice()
           changed[j] = { ...unit, p: unit.p + unit.step * d }
           const key = changed.map((v) => v.p.toString(36)).join('')
-          if (seen.has(key)) continue
-          seen.add(key)
-          paths.push({ boxes: changed, first: node.first || [j, d], depth: node.depth + 1 })
+          // A breadth-first layer is complete before any of its children
+          // are visited. Carry every shortest opening into a shared state.
+          const next = seen.get(key),
+            mask = node.starts || 1 << j
+          if (next) {
+            if (compare && node.depth + 1 === next.depth) next.starts |= mask
+            continue
+          }
+          const child = {
+            boxes: changed,
+            first: node.first || [j, d],
+            depth: node.depth + 1,
+            starts: mask,
+          }
+          seen.set(key, child)
+          paths.push(child)
         }
     }
   }
+  if (result) return { ...result, choices: boxes.map((_, i) => i).filter((i) => starts & (1 << i)) }
 }
