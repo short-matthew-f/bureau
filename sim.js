@@ -1,3 +1,4 @@
+import { postOffice } from './mail.js'
 export const posts = [
   [
     'Municipal Office',
@@ -94,6 +95,9 @@ export function office() {
 export function fresh(now = Date.now()) {
   return {
     v: 1,
+    taps: 0,
+    postal: postOffice(),
+    stars: Array.from({ length: 10 }, () => []),
     at: now,
     desk: office(),
     post: 0,
@@ -199,17 +203,27 @@ function work(s, o, seconds) {
   if (o === s.desk) s.lifetime += n
   return { n, pay: r.money * seconds }
 }
+export function stampValue(s) {
+  return (3 + Math.floor(rates(s).speed * 0.15)) * (s.taps % 10 === 9 ? 3 : 1)
+}
+export function stamp(s) {
+  const n = stampValue(s)
+  s.taps++
+  return work(s, s.desk, n / rates(s).speed)
+}
 export function tick(s, now = Date.now()) {
   const elapsed = Math.max(0, (now - s.at) / 1000)
   const dt = Math.min(limit(s), elapsed)
   s.at = now
+  const ink = (dt * s.postal.ranks[0]) / 600
+  s.postal.ink += ink
   const gained =
     elapsed >= 60
       ? dt * 0.1 * (1 + s.perks[3] * 0.25 + specialty(s, 8)) * (s.post === 7 ? 2 : 1)
       : 0
   s.bank += gained
   if (s.job) work(s, s.job, dt)
-  return { elapsed, dt, gained, ...work(s, s.desk, dt) }
+  return { elapsed, dt, gained, ink, ...work(s, s.desk, dt) }
 }
 export function spendTime(s, amount, o = s.desk) {
   const t = Math.min(s.bank, amount)

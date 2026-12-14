@@ -1,5 +1,6 @@
 import * as m from './sim.js'
-import { games } from './cases.js'
+import { sprite } from './play.js'
+import { games, props } from './cases.js'
 import { icon, bar, go, btn, time, money, fmt, badge, pad, amount } from './ui.js'
 
 export const tabs = [
@@ -121,7 +122,7 @@ export function desk(s) {
   const o = s.desk,
     goal = m.goal(s)
   return `<div class="desk">
- <section class="hero paper"><img src="art/post${s.post}.webp" alt="The clerk at the counter of the ${m.posts[s.post][0]}">${figures(s, o)}</section>
+ <section class="hero paper"><div class="deskart"><img src="art/post${s.post}.webp" alt="The clerk at the counter of the ${m.posts[s.post][0]}">${btn('stamp', sprite(15) + 'Stamp <span id="stampValue">+' + fmt(m.stampValue(s)) + '</span>', 'stampbtn')}</div>${figures(s, o)}</section>
  <aside class="priority paper">
  <div class="inbox"><span>${icon('inbox', 20)} In tray</span><small class="stamp">Priority</small></div>
  <div id="priority">${priorityCard(s)}</div>
@@ -137,7 +138,7 @@ export function desk(s) {
 }
 export function departments(s) {
   return `<div class="sectiontop"><h2>Case directory</h2><small>${m.totalWins(s)} solved</small></div>
- <div class="directory">${games.map(([title, ico, cat], i) => `<button class="paper gamecard" data-a="game-${i}">${badge(ico, i)}<span><small>${cat}</small><b>${title}</b><span>${s.games[i] ? 'Resume' : 'Case'} ${pad(s.wins[i] + 1)}</span></span>${icon(s.games[i] ? 'circle-play' : 'chevron-right')}</button>`).join('')}</div>
+ <div class="directory">${games.map(([title, ico, cat], i) => `<button class="paper gamecard" data-a="game-${i}"><span class="deptart" style="background-image:url(art/cases/s${i}.webp)">${sprite(props[i])}</span><span><small>${cat}</small><b>${title}</b><span>${s.games[i] ? 'Resume' : 'Level'} ${pad(s.wins[i] + 1)} ${s.wins[i] ? ' · ★ ' + s.stars[i].reduce((a, b) => a + b, 0) : ''}</span></span>${icon(s.games[i] ? 'circle-play' : 'chevron-right')}</button>`).join('')}</div>
  <p class="aside">Each win adds 0.5% to office speed for good. All cases pay your current office and any active contract. Unfinished cases stay here.</p>
  <details class="mastery paper"><summary>Department mastery</summary><p>Earn a permanent bonus at 5, 25 and 100 wins in each game.</p>${games.map(([name], i) => `<div class="spread"><strong>${name} · ${s.wins[i]}</strong><span>${m.specialties[i][0]} · ${fmt(m.specialty(s, i) * 100)}% earned</span></div>`).join('')}</details>`
 }

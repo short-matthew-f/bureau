@@ -1,191 +1,383 @@
-import { icon, btn, bar, pad, money, badge } from './ui.js'
-import { games, arc, network, objects, people, shapes, balance } from './cases.js'
-
-const b = (act, label, cls = '', extra = '') => btn('g-' + act, label, cls, extra)
+import { icon, btn, fmt, pad, bar } from './ui.js'
+import { games, props, theme, backdrop, levels } from './cases.js'
+import { network, objects, shapes } from './puzzles.js'
+import { range } from './random.js'
+import { trajectory, touches } from './routes.js'
+import { upgrades, price } from './mail.js'
+const img = (n) => `<img src="art/cases/p${n}.webp" alt="" draggable="false">`
+const symbols = ['Case', 'Duck', 'Camera', 'Umbrella', 'Bow', 'Clock', 'Parcel', 'Key']
+export function sprite(n, cls = '') {
+  return `<span class="sprite ${cls}">${img(n)}</span>`
+}
+const cell = (k, i, content, cls = '', alt = '') =>
+  btn(
+    'g-' + k + '-' + i,
+    content,
+    cls,
+    `data-cell="${i}" aria-label="${alt || 'Space ' + (i + 1)}"`,
+  )
 const grid = (n, cells, cls = '') =>
   `<div class="board ${cls}" style="--n:${n}">${cells.join('')}</div>`
-const line = (l, r) => `<div class="score"><strong>${l}</strong><strong>${r}</strong></div>`
-const controls = (wait = false) =>
-  `<div class="row center controls">${['arrow-up', 'arrow-right', 'arrow-down', 'arrow-left', ...(wait ? ['pause'] : [])].map((d, i) => b('dir-' + i, icon(d), 'sub', 'aria-label="' + d + '"')).join('')}</div>`
-const tip = () => b('hint', icon('lightbulb') + 'Hint', 'sub')
-const tiles = ['briefcase-business', 'umbrella', 'camera', 'watch', 'key-round', 'glasses']
+const tagged = ['', '↔', '↕', '✦', '✹']
 export function carousel(g) {
   return grid(
     7,
     g.b.map((v, i) =>
-      b(
-        'tile-' + i,
-        icon(tiles[v % 10], 30) +
-          (v >= 10 ? `<em>${['', '↔', '↕', '✦'][Math.floor(v / 10)]}</em>` : ''),
-        'gem t' +
-          (v % 10) +
-          (i === g.sel ? ' chosen' : '') +
-          (g.tip?.includes(i) ? ' suggested' : '') +
-          (g.gone?.includes(i) ? ' poof' : ''),
-        `data-index="${i}" aria-label="${tiles[v % 10]} ${i + 1}"`,
+      cell(
+        'tile',
+        i,
+        `${img(v % 10)}${v >= 10 ? `<b>${tagged[Math.floor(v / 10)]}</b>` : ''}`,
+        `gem type${v % 10} ${v >= 10 ? 'special' : ''} tape${g.tape[i]} ${i === g.sel ? 'lit' : ''} ${g.tip?.includes(i) ? 'guide' : ''} ${g.gone?.includes(i) ? 'pop' : ''}`,
+        symbols[v % 10] + ' ' + (i + 1) + (v >= 10 ? ' express' : ''),
       ),
     ),
     'carousel',
   )
 }
-const colors = ['#f6ae34', '#5299bd', '#d35d43', '#3a937e', '#966da9']
-function face(id) {
-  const hair = ['#442e28', '#d56a32', '#d5b173', '#203d39'][Math.floor(id / 5) % 4]
-  const style = Math.floor(id / 20)
-  return `<svg viewBox="0 0 48 50" width="52" height="54" stroke="#142d29" stroke-width="1.6" stroke-linejoin="round" fill="none">
- <path d="M4 49Q4 33 24 33T44 49Z" fill="${colors[id % 5]}"/>
- <circle cx="24" cy="22" r="14" fill="#ffce96"/>
- <path d="M9 23Q4 2 24 4T39 23L30 16L29 18L18 12Z" fill="${hair}"/>
- ${style % 2 ? '<path d="M7 14V8Q22 -6 39 9V14ZM4 14H44" stroke-width="3" fill="' + hair + '"/>' : ''}
- <path d="M17 22v1m14-1v1m-10 5q3 3 6 0" stroke-width="2.2" stroke-linecap="round"/>
- ${style >= 2 ? '<circle cx="17" cy="22" r="5"/><circle cx="31" cy="22" r="5"/><path d="M22 22h4"/>' : ''}</svg>`
+export function sky(g) {
+  const path = trajectory(g)
+  return `<svg id="sky" viewBox="0 0 100 78" tabindex="0" role="application" aria-label="Aim by dragging, release to collect. Or use arrow keys and Enter.">
+ <defs><pattern width="18" height="8" id="brick" patternUnits="userSpaceOnUse"><path d="M0 0H18M8 0V4M0 4H18M15 4V8" fill="none" stroke="#8f5338" stroke-width=".7"/></pattern></defs>
+ <path d="M0 78V63H14V78" fill="#b97451"/><path d="M0 78V63H14V78" fill="url(#brick)"/><path d="M0 64H15" stroke="#293c37" stroke-width="3"/>
+ ${g.clouds.map(([x, y]) => `<g transform="translate(${x} ${y})"><path d="M-6 3C-12 1-9-4-5-3Q-2-10 3-4Q9-5 9 1Q8 5-6 3" stroke="#e4edef" stroke-width=".5" fill="#455471"/><path d="M1 -2L-2 2H0L-1 6L3 1H1Z" fill="#ffd566"/></g>`).join('')}
+ <polyline id="flightpath" points="${path.join(' ')}" fill="none" stroke="#fdfcf0" stroke-width="1" stroke-linecap="round" stroke-dasharray=".1 2.6"/>
+ ${g.parcels.map(([x, y], i) => `<g class="delivery ${touches(path, [x, y]) ? 'caught' : ''}" transform="translate(${x} ${y})"><circle r="5.5"/><path d="M0 0v-6" stroke="#403c2e" stroke-width=".4"/><ellipse cy="-6.3" rx="2.5" ry="3.2" fill="${['#ed6b44', '#ffc244', '#7ad9b3'][i % 3]}" stroke="#402d25" stroke-width=".5"/><image href="art/cases/p6.webp" x="-4.8" y="-4.8" width="9.6" height="9.6"/></g>`).join('')}
+ ${g.tip ? `<circle cx="${g.tip[0]}" cy="${g.tip[1]}" r="4" fill="none" stroke="yellow" stroke-width=".8"/>` : ''}
+ <g id="pod" transform="translate(6 61)"><circle r="4" fill="#fbad39" stroke="#112e29" stroke-width=".7"/><circle r="2.4" fill="#fff8bf"/><circle r="1.3" fill="#de5230"/></g></svg>`
 }
-const range = (n) => Array.from({ length: n }, (_, i) => i)
-function board(g) {
+function mail(g) {
+  return grid(
+    g.n,
+    range(g.n * g.n).map((i) => {
+      const h = g.body.indexOf(i),
+        f = g.food.find((v) => v.p === i)
+      return `<span class="${h === 0 ? 'mhead facing' + g.dir : h !== -1 ? 'segment' : f?.value === 2 ? 'prioritymail' : g.walls.includes(i) ? 'mailwall' : ''}">${h === 0 ? img(9) : f ? img(f.value === 2 ? 15 : 8) : g.walls.includes(i) ? img(6) : ''}</span>`
+    }),
+    'mailgrid',
+  )
+}
+function railway(g) {
+  const active = network(g)
+  return grid(
+    g.n,
+    g.b.map((v, i) =>
+      cell(
+        'rotate',
+        i,
+        `<svg class="track" viewBox="0 0 60 60">
+ ${[12, 7, 1.5].map((width, j) => `<path d="${[1, 2, 4, 8].map((d, k) => (v & d ? 'M30 30' + ['V0', 'H60', 'V60', 'H0'][k] : '')).join(' ')}" stroke="${['currentColor', '#fcdb9e', 'currentColor'][j]}" stroke-width="${width}" fill="none" ${j === 2 ? 'stroke-dasharray="2 4"' : ''}/>`).join('')}
+ <circle cx="30" cy="30" r="${i ? 7 : 12}" fill="${active.has(i) ? '#ffca55' : '#fcf6df'}" stroke="currentColor" stroke-width="4"/></svg>
+ ${i === 0 ? img(9) : [1, 2, 4, 8].includes(v) ? '<i></i>' : ''}${g.fixed.includes(i) ? '<b></b>' : ''}`,
+        (active.has(i) ? 'linked ' : '') + (i === g.tip ? 'guide' : ''),
+        'Rotate track ' + (i + 1),
+      ),
+    ),
+    'railway',
+  )
+}
+const tiers = [7, 5, 8, 3, 2, 0, 9, 12, 13, 14]
+function shelf(g) {
+  return grid(
+    g.n,
+    g.b.map((v, i) => {
+      const j = Math.log2(v) - 1
+      return `<div data-cell="${i}" class="shelfbox ${i === g.bay ? 'bay ' : ''}${v < 0 ? 'rivet' : v ? 'rank' + j : ''}">${v > 0 ? img(tiers[j % 10]) + '<b>' + v + '</b>' : v ? icon('lock') : ''}</div>`
+    }),
+    'foundry',
+  )
+}
+function logic(g) {
+  const titles = objects.slice(0, g.n)
+  return (
+    `<div class="cluelist">${g.clues.map((c, i) => btn('g-clue-' + i, '<b>' + pad(i + 1) + '</b>' + c, g.cross[i] ? 'used' : '')).join('')}</div>` +
+    grid(
+      g.n + 1,
+      [
+        '<i></i>',
+        ...titles.map((o, j) => '<div>' + img([5, 7, 2, 0, 4][j]) + o + '</div>'),
+        ...g.b.flatMap((v, i) => [
+          '<b>' + g.names[i] + '</b>',
+          ...g.b.map((_, j) => {
+            const k = i * g.n + j,
+              mark = v === j
+            return btn(
+              'g-mark-' + i + '-' + j,
+              mark ? icon('check') : g.notes.includes(k) ? icon('x', 15) : '',
+              (mark ? 'matched ' : v >= 0 || g.b.includes(j) ? 'ruled ' : '') +
+                (g.tip?.[0] === i && g.tip[1] === j ? 'guide' : ''),
+              `data-mark="${k}" aria-label="${g.names[i]} · ${titles[j]}"`,
+            )
+          }),
+        ]),
+      ],
+      'logicgrid',
+    )
+  )
+}
+export function piece(id) {
+  const s = shapes[id]
+  if (!s) return ''
+  const w = Math.max(...s.map((i) => i % 7)) + 1,
+    h = Math.floor(Math.max(...s) / 7) + 1
+  return `<div class="poly" style="--w:${w};--h:${h}">${s.map((i) => `<i style="grid-area:${1 + Math.floor(i / 7)} / ${1 + (i % 7)}"></i>`).join('')}</div>`
+}
+function files(g) {
+  return (
+    grid(
+      7,
+      g.b.map((v, i) =>
+        cell(
+          'file',
+          i,
+          (v ? '<i></i>' : '') + (g.flags.includes(i) ? icon('flag', 16) : ''),
+          'paperfile pack' +
+            v +
+            (g.tip && shapes[g.tray[g.tip[0]]].includes(i - g.tip[1]) ? ' guide' : ''),
+        ),
+      ),
+      'files',
+    ) +
+    `<div class="trays">${g.tray.map((v, i) => btn('g-select-' + i, piece(v), 'pack' + (i + 1) + (g.sel === i ? ' selected' : ''), `aria-label="File ${i + 1}" data-pack="${i}" ${v < 0 ? 'disabled' : ''}`)).join('')}</div>`
+  )
+}
+function shipping(g) {
+  return `<div class="board dock"><div class="out">»</div>${g.boxes
+    .map(({ p, step, len }, i) => {
+      const hot = g.tip?.[0] === i
+      return btn(
+        'g-crate-' + i,
+        `<span>${i === 0 ? img(0) : ''}${hot ? icon(g.tip[1] > 0 ? 'arrow-right' : 'arrow-left', 28) : '◇'}</span>`,
+        `box ${i ? 'wood' + (i % 3) : 'cargo'} ${step === 6 ? 'vertical' : ''} ${hot ? 'guide' : ''}`,
+        `data-crate="${i}" style="--x:${p % 6};--y:${Math.floor(p / 6)};--length:${len}" aria-label="Crate ${i + 1}, slides ${step === 6 ? 'vertically' : 'horizontally'}"`,
+      )
+    })
+    .join('')}</div>`
+}
+const dot = (i, n) => [(i % n) + 0.5, Math.floor(i / n) + 0.5]
+export function clocksBoard(g) {
+  const n = g.n,
+    j = +g.replay
+  const lines = (path, k, guide = false) =>
+    `<polyline points="${[g.first, ...path].map((i) => dot(i, n).join(',')).join(' ')}" stroke="${guide ? 'white' : k ? '#63dcf8' : '#ffba47'}" fill="none" stroke-width="${guide ? 0.08 : 0.13}" stroke-linejoin="round" stroke-linecap="round" ${guide ? 'stroke-dasharray=".08 .15"' : ''}/>`
+  const gold = g.replay
+    ? g.echo.length
+      ? g.path[Math.min(g.echo.length, g.path.length) - 1]
+      : g.first
+    : (g.path.at(-1) ?? g.first)
+  const blue = g.replay ? (g.echo.at(-1) ?? g.first) : -1
+  const line = j ? g.echo : g.path
+  return (
+    `<div class="timewrap">` +
+    grid(
+      n,
+      range(n * n).map((i) => {
+        const k = g.keys.indexOf(i),
+          p = g.pads.indexOf(i)
+        return cell(
+          'clock',
+          i,
+          `${p !== -1 ? icon('clock-3', 28) : k !== -1 && !(k ? g.echo : g.path).includes(i) ? icon('key-round') : ''}
+  ${gold === i ? '<i class="token gold"></i>' : ''}${blue === i ? '<i class="token blue"></i>' : ''}${i === g.first ? '<i class="origin"></i>' : ''}`,
+          (g.walls.includes(i) ? 'wall ' : '') +
+            ([0, 1].includes(p) ? 'clock ' : '') +
+            ['gold', 'blue'][Math.max(p, k)],
+        )
+      }),
+      'times',
+    ) +
+    `<svg class="paths" viewBox="0 0 ${n} ${n}">${lines(g.path, 0)}${lines(g.echo, 1)}${g.tip ? lines(g.tip, j, true) : ''}</svg></div><div class="ticks">${range(
+      g.turns,
+    )
+      .map((i) => '<i class="' + (i < line.length ? 'filled' : '') + '"></i>')
+      .join('')}</div>`
+  )
+}
+const coats = ['#fab734', '#5aa1ca', '#e96e55', '#5eaf90', '#b78bc3']
+const hair = ['#593127', '#da6524', '#ebbf60', '#132e2c']
+export function face(id) {
+  const shade = hair[Math.floor(id / 5) % 4],
+    coat = coats[id % 5]
+  const style = Math.floor(id / 20),
+    cap = style % 2,
+    specs = style % 4 >= 2,
+    curls = style >= 4
+  return `<svg viewBox="0 0 60 65" fill="none" stroke="#262d2a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M5 64Q7 46 29 46T55 64" fill="${coat}"/><path d="M17 49l6 9 7-7 6 7 7-9" fill="#fff9cf"/>
+ ${curls ? `<path d="M12 45C3 44 3 36 7 32Q1 24 9 19Q7 6 20 9Q30 -2 40 9Q52 6 51 20Q60 23 53 33C59 43 51 49 43 47Z" fill="${shade}"/>` : ''}
+ <ellipse cx="30" cy="31" rx="18" ry="19" fill="${['#f5bb88', '#d8875e', '#f8cba2', '#ab6545'][Math.floor(id / 5) % 4]}"/>
+ <path d="M11 32Q6 9 28 9Q52 8 49 33L39 22Q33 27 20 23Z" fill="${shade}"/>
+ ${cap ? `<path d="M11 17Q14 -1 40 6L49 17Z" fill="${coat}"/><path d="M6 18Q22 14 52 16V20H8Z" fill="#fff1b8"/>` : ''}
+ <path d="M22 32v2m16-2v2m-12 7q4 3 8 0" stroke-width="2.5"/>
+ ${specs ? '<circle cx="22" cy="33" r="6.4"/><circle cx="38" cy="33" r="6.4"/><path d="M28 33H32"/>' : ''}
+ <path d="M7 62H53" stroke="${coat}" stroke-width="2"/></svg>`
+}
+function people(g) {
+  return grid(
+    g.n,
+    g.b.map((v, i) =>
+      cell(
+        'face',
+        v,
+        face(v),
+        (g.misses.includes(v) ? 'absent ' : '') + (g.tip === Math.floor(i / g.n) ? 'guide' : ''),
+        'Portrait ' + (i + 1),
+      ),
+    ),
+    'crowd',
+  )
+}
+export function field(g) {
+  return [carousel, sky, mail, railway, shelf, logic, files, shipping, clocksBoard, people][g.id](g)
+}
+
+export const starsHTML = (v = 0) =>
+  `<span class="stars">${[1, 2, 3].map((j) => `<i class="${j <= v ? 'bright' : ''}">${icon('star', 16)}</i>`).join('')}</span>`
+export function manual(g) {
+  const text = games[g.id][3]
+  return (
+    text +
+    [
+      ' Gold tape needs a match on its space. Two strips take two clears.',
+      ' A parcel glows when it is on the planned path. Tailwinds stretch your arc and headwinds shorten it.',
+      ' One postmark per delivery. A red stamp counts twice. Bumping a parcel stops the clock and folds your tail.',
+      ' The signal travels along every connected track.',
+      ' Each new tile is shown before it arrives. ',
+      ' Every column and every row has one match. The file closes automatically.',
+      ' Clear multiple lines together for a faster finish. Tap a file and its first square as an alternative.',
+      ' The number beside Par is the fewest slides needed.',
+      ' Drag again from the start to change a route. Finish before the last tick.',
+      g.twins ? ' Only one pair matches.' : ' Look closely at the shape of the hair.',
+    ][g.id]
+  )
+}
+export function advice(g, running) {
+  const tape = g.id === 0 && g.tape.some(Boolean)
+  return [
+    tape
+      ? 'Clear the gold tape and meet the quota.'
+      : 'Swipe to match 3. Four makes an express label.',
+    g.clouds?.length
+      ? 'Drag to aim around storm clouds. Lift to fly.'
+      : 'Drag to line up the parcels. Lift to fly.',
+    running ? 'Swipe to turn. Tap to pause.' : 'Swipe to start. Streets wrap at the edges.',
+    'Tap to rotate. Connect all stops to the red van.',
+    g.bay >= 0
+      ? 'Slide a ' + g.target + ' onto the gold shelf.'
+      : 'Swipe to merge equals. Reach ' + g.target + '.',
+    g.clues?.length > 3
+      ? 'Scroll for all ' + g.clues.length + ' clues. Hold a box to rule it out.'
+      : 'Tap to assign. Hold to rule out a square.',
+    g.flags?.length
+      ? 'Clear flagged spaces and complete lines.'
+      : 'Drag files to fill complete rows or columns.',
+    'Slide the red case out through the right side.',
+    (g.replay ? 'Trace the blue route.' : 'Draw to the gold clock.') +
+      (g.keys?.[+g.replay] >= 0 ? ' Get the key first.' : ' Start at the center.'),
+    g.twins
+      ? 'Two portraits are identical. Tap either twin.'
+      : 'Tap the person who matches the portrait.',
+  ][g.id]
+}
+export function stats(g) {
+  const { score: q, target: t, steps: n, par } = g
+  const pair = (a, title, value, b, v) =>
+    `<div class="objective">${a}<span><small>${title}</small><b>${value}</b></span></div><div class="counter"><small>${b}</small><b>${v}</b></div>`
+  const ratio = (a, b) => fmt(a) + ' <i>/ ' + fmt(b) + '</i>'
   switch (g.id) {
     case 0:
-      return (
-        line(g.score + ' / ' + g.target + ' items', g.left + ' moves left') + carousel(g) + tip()
+      return pair(
+        sprite(g.wanted < 0 ? 6 : g.wanted),
+        g.wanted < 0 ? 'Sort items' : 'Collect',
+        ratio(q, t) +
+          (g.tape.some(Boolean) ? ' · ' + g.tape.reduce((s, v) => s + v, 0) + ' tape' : ''),
+        'Moves',
+        g.left,
       )
     case 1:
-      return (
-        line(g.parcels.length + ' parcels left', g.left + ' launches') +
-        `<svg id="sky" role="img" aria-label="Retrieval field. Select a trajectory." viewBox="0 0 100 68">
-  <rect width="100" height="68" fill="#c7e6df"/>
-  <path d="M0 66V44h14v10h13V38h8v19h15v-9h12v5h5v-10h16v12h5V38h12V66" fill="#93bcb5"/>
-  <rect y="61" width="100" height="7" fill="#477568"/>
-  <path d="M0 62h100" stroke="#184437"/>
-  ${g.parcels.map(([x, y]) => `<g transform="translate(${x} ${y}) rotate(-8)" stroke="#332e21" stroke-width=".6"><rect x="-4" y="-3" width="8" height="6" rx="1" fill="#ffc045"/><path d="M0 -3v6M-4 -1h8"/></g>`).join('')}
-  <polyline points="${arc(g.aim).join(' ')}" fill="none" stroke="#193930" stroke-width=".7" stroke-dasharray="1 2"/>
-  <circle cx="6" cy="61" r="3" fill="#df5236" stroke="#333"/>
-  <circle cx="${g.aim[0]}" cy="${g.aim[1]}" r="4" fill="none" stroke="#e2471a" stroke-width=".6"/>
-  </svg>` +
-        controls() +
-        b('launch', 'Launch pod', 'primary')
+      return pair(
+        sprite(6),
+        g.wind ? (g.wind < 0 ? 'Tailwind' : 'Headwind') : 'Recovered',
+        ratio(q, q + g.parcels.length),
+        'Flights',
+        g.left,
       )
     case 2:
-      return (
-        `<p class="clue">${g.clue}</p><div class="letters answer">${g.b.map((_, i) => (i < g.chosen.length ? b('remove-' + i, g.b[g.chosen[i]]) : '<i></i>')).join('')}</div>
- <div class="letters">${g.b.map((v, i) => b('add-' + i, v, '', g.chosen.includes(i) ? 'disabled' : '')).join('')}</div>` +
-        tip()
-      )
-    case 3: {
-      const connected = network(g)
-      return (
-        line(connected.size + ' / ' + g.b.length + ' connected', g.steps + ' actions') +
-        grid(
-          g.n,
-          g.b.map((v, i) =>
-            b(
-              'rotate-' + i,
-              `<svg viewBox="0 0 60 60">
-   ${[1, 2, 4, 8].map((d, k) => (v & d ? `<path d="M30 30${['V0', 'H60', 'V60', 'H0'][k]}" stroke="currentColor" stroke-width="8"/>` : '')).join('')}
-   <circle cx="30" cy="30" r="${i ? 6 : 13}" fill="${i ? '#fff8e8' : '#ffb545'}" stroke="currentColor" stroke-width="4"/></svg>`,
-              (connected.has(i) ? 'linked ' : '') + (i === g.tip ? 'suggested' : ''),
-              'aria-label="Rotate road ' + (i + 1) + '"',
-            ),
-          ),
-          'roads',
-        ) +
-        tip()
-      )
-    }
+      return pair(sprite(8), 'Deliveries', ratio(q, t), 'Postmarks', '+' + g.bonus)
+    case 3:
+      return pair(sprite(9), 'Connected', ratio(network(g).size, g.b.length), 'Turns', n)
     case 4:
-      return (
-        line('Make ' + g.target, 'Largest ' + Math.max(...g.b)) +
-        grid(
-          4,
-          g.b.map(
-            (v) => `<div class="block ${v ? 't' + ((Math.log2(v) - 1) % 6) : ''}">${v || ''}</div>`,
-          ),
-          'foundry',
-        ) +
-        controls()
+      return pair(
+        sprite(tiers[Math.log2(t) - 1]),
+        'Make ' + t,
+        'Best ' + Math.max(...g.b),
+        'Next',
+        g.next,
       )
     case 5:
-      return (
-        `<ul class="clues">${g.clues.map((c) => '<li>' + c + '</li>').join('')}</ul>` +
-        grid(
-          g.n + 1,
-          [
-            '<i></i>',
-            ...objects.slice(0, g.n).map((t) => '<strong>' + t + '</strong>'),
-            ...g.b.flatMap((v, i) => [
-              '<strong>' + people[i] + '</strong>',
-              ...g.b.map((_, j) =>
-                b(
-                  'mark-' + i + '-' + j,
-                  v === j ? icon('check') : '·',
-                  v === j ? 'primary' : '',
-                  'aria-label="' + people[i] + ' ' + objects[j] + '"',
-                ),
-              ),
-            ]),
-          ],
-          'detect',
-        ) +
-        b('check', 'Verify claims', 'primary')
-      )
+      return pair(sprite(10), 'Assigned', ratio(g.b.filter((x) => x >= 0).length, g.n), 'Moves', n)
     case 6:
-      return (
-        line(g.score + ' / ' + g.target + ' lines', 'Select a file below') +
-        grid(
-          7,
-          g.b.map((v, i) =>
-            b('file-' + i, '', v ? 't' + v : '', 'aria-label="Slot ' + (i + 1) + '"'),
-          ),
-          'files',
-        ) +
-        `<div class="row shapes">${g.tray.map((v, i) => b('select-' + i, `<svg viewBox="0 0 48 36" width="56" height="42">${(shapes[v] || []).map((k) => `<rect x="${(k % 7) * 12}" y="${Math.floor(k / 7) * 12}" width="11" height="11" fill="currentColor" rx="2"/>`).join('')}</svg>`, g.sel === i ? 'primary' : 'sub', `aria-label="File ${i + 1}" ${v < 0 ? 'disabled' : ''}`)).join('')}</div>`
-      )
+      return pair(sprite(11), 'Lines', ratio(q, t), 'Flags', g.flags.length)
     case 7:
-      return (
-        line('Assets ' + money(balance(g)) + ' / ' + money(g.target), g.days + ' rounds left') +
-        bar(balance(g), g.target) +
-        `<p>Cash on hand <b>${money(g.cash)}</b></p>${g.prices.map((p, i) => `<div class="lot"><span><b>${['Umbrellas', 'Fossils', 'Timepieces'][i]}</b><br>${money(p)} · Own ${g.stock[i]}</span>${b('buy-' + i, 'Buy max', 'sub', p > g.cash ? 'disabled' : '')}${b('sell-' + i, 'Sell all', 'sub', g.stock[i] ? '' : 'disabled')}</div>`).join('')}<p>Market tip &nbsp; <b>${['Rain expected. Umbrellas rising.', 'Museum opens. Fossils rising.', 'Leap second. Timepieces rising.'][g.news]}</b></p>` +
-        b('next', 'Next round ' + icon('arrow-right'), 'primary')
-      )
+      return pair(sprite(0), 'Slides', n, 'Par', par)
     case 8:
-      return (
-        line(
-          g.replay ? '2 · Play alongside' : '1 · Record a path',
-          (g.replay ? g.count : g.path.length) + ' / ' + g.turns + ' moves',
-        ) +
-        grid(
-          5,
-          range(25).map(
-            (i) =>
-              `<div class="${g.pads.includes(i) ? 'pad' : g.walls.includes(i) ? 'wall' : ''}">${g.b === i ? '●' : ''}${g.replay && g.a === i ? '◆' : ''}${g.pads.includes(i) ? icon('clock-3', 17) : ''}</div>`,
-          ),
-          'times',
-        ) +
-        controls(true) +
-        '<small>Pause waits one move. A clerk can wait on a clock.</small>'
+      return pair(
+        sprite(12),
+        'Route ' + (g.replay ? 2 : 1),
+        g.replay ? 'Blue clock' : 'Gold clock',
+        'Ticks',
+        g.turns - (g.replay ? g.echo : g.path).length,
       )
     case 9:
-      return (
-        line('Located ' + g.score + ' / ' + g.target, g.left + ' misses left') +
-        `<div class="wanted">Find this person ${face(g.find)}</div>` +
-        grid(
-          g.n,
-          g.b.map((v, i) => b('face-' + v, face(v), '', 'aria-label="Person ' + (i + 1) + '"')),
-          'crowd',
-        )
+      return pair(
+        g.twins ? sprite(10) : face(g.find),
+        g.twins ? 'Find the twins' : 'Find this person',
+        ratio(q, t),
+        'Misses left',
+        g.left,
       )
   }
 }
-export function playView(g, history) {
-  const [name, mark, category, rule] = games[g.id]
-  return `<div class="playpage">
- ${btn('tab-departments', icon('chevron-left') + ' Departments', 'link')}
- <div class="playing"><section class="gameintro">
- ${badge(mark, g.id)}
- <div><small>${category} &nbsp; / &nbsp; Case ${pad(g.level + 1)}</small>
- <h1>${name}</h1></div>
- <p>${rule}</p>
- </section><section class="paper playfield">
- ${board(g)}
- <div class="feedback" aria-live="polite">${g.note}</div>
- <div class="footactions row">${btn('undo', icon('undo-2', 16) + 'Undo', 'link', history ? '' : 'disabled')}${btn('restart', icon('rotate-ccw', 16) + 'Restart', 'link')}${btn('tab-desk', 'Save & leave', 'link')}</div>
- </section></div></div>`
+export function levelMap(s, i, c) {
+  const last = s.wins[i],
+    wins = s.stars[i],
+    group = range(12).map((k) => k + 12 * c)
+  return `<div class="chapnav">${btn('map-' + (c - 1), icon('chevron-left'), 'sub', c ? 'aria-label="Previous chapter"' : 'disabled')}<span><small>Chapter ${c + 1}/10 · ★ ${group.reduce((a, k) => a + (wins[k] || 0), 0)}/36</small><b>${theme(i, c * 12)}</b></span>${btn('map-' + (c + 1), icon('chevron-right'), 'sub', c === 9 ? 'disabled' : 'aria-label="Next chapter"')}</div>
+ <div class="atlas">${group.map((k) => btn('level-' + k, `<strong>${k + 1}</strong>${k > last ? icon('lock', 13) : k === last ? 'Play' : starsHTML(wins[k] || 1)}`, k === last ? 'primary' : 'sub', k > last ? 'disabled' : '')).join('')}</div>
+ <p class="fine">Replay a file to improve your stars. Your current case stays saved. Every win opens the next level, whatever your rating.</p>`
+}
+export function postalPanel(s) {
+  const p = s.postal
+  return (
+    `<p><b>${fmt(Math.floor(p.ink))} postmarks</b> · ${p.delivered} deliveries · ${p.ranks[0] * 6}/hour</p><p class="fine">File routes to bank your earnings. These upgrades stay after retirement.</p>` +
+    upgrades
+      .map(([name, desc, max], j) =>
+        btn(
+          'invest-' + j,
+          `<span>${name} · ${p.ranks[j]}/${max}<small>${desc}</small></span>${p.ranks[j] === max ? 'Max' : icon('stamp', 17) + price(s, j)}`,
+          'sub spread wide',
+          price(s, j) > p.ink || p.ranks[j] >= max ? 'disabled' : '',
+        ),
+      )
+      .join('')
+  )
+}
+export function playView(g, history, postal, running = false, practice = false) {
+  const [name] = games[g.id],
+    ch = g.chapter
+  const link = (act, ico, label, extra = '') => btn(act, icon(ico, 19) + label, 'aux', extra)
+  return `<article class="scene game${g.id}" style="--place:url(art/cases/s${backdrop(g)}.webp)">
+ <div class="focusbar">${btn('tab-departments', icon('chevron-left', 24), '', 'aria-label="Save and return to departments"')}<strong>${name}</strong>${btn('rules', icon('circle-help', 22), '', 'aria-label="How to play"')}</div>
+ <div class="gamebody">
+ <div class="filehead">
+ ${btn('map-' + ch, icon('grid-3x3', 16) + (practice ? 'Replay ' : g.level >= levels ? 'Encore ' : 'Level ') + (g.level + 1) + icon('chevron-right', 16), 'levelpill')}
+ <h1>${theme(g.id, g.level)}</h1>
+ <div id="caseStats">${stats(g)}</div>
+ <div class="cue" role="status">${g.note || advice(g, running)}</div>
+ </div>
+ <div class="surface" id="surface">${field(g)}</div>
+ <div class="caseactions">
+ ${g.id === 2 ? link('postshop', 'stamp', fmt(Math.floor(postal.ink)) + ' · Upgrades') : link('undo', 'undo-2', 'Undo', history ? '' : 'disabled')}
+ ${g.id === 2 ? link('pause', running ? 'pause' : 'play', running ? 'Pause' : 'Run') : link('g-hint', 'lightbulb', 'Hint')}
+ ${link('restart', 'rotate-ccw', 'Restart')}
+ </div></div></article>`
 }

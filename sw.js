@@ -1,8 +1,19 @@
-const version = 'bureau-v1.0.1'
+const version = 'bureau-v2.0.0'
 const paths = [
   './',
   'index.html',
   'play.js',
+  'crates.js',
+  'docks.js',
+  'random.js',
+  'mail.js',
+  'puzzles.js',
+  'routes.js',
+  'selection.js',
+  'sorting.js',
+  'touch.js',
+  ...Array.from({ length: 16 }, (_, i) => 'art/cases/p' + i + '.webp'),
+  ...Array.from({ length: 12 }, (_, i) => 'art/cases/s' + i + '.webp'),
   'icons.js',
   'app.js',
   'sim.js',
@@ -21,7 +32,11 @@ const paths = [
   ...Array.from({ length: 8 }, (_, i) => 'art/post' + i + '.webp'),
 ]
 self.addEventListener('install', (e) =>
-  e.waitUntil(caches.open(version).then((c) => c.addAll(paths))),
+  e.waitUntil(
+    caches
+      .open(version)
+      .then((c) => c.addAll(paths.map((path) => new Request(path, { cache: 'reload' })))),
+  ),
 )
 self.addEventListener('activate', (e) =>
   e.waitUntil(

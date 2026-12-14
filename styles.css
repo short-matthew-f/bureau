@@ -308,7 +308,13 @@ main {
   border-color: #113d35;
   isolation: isolate;
 }
-.hero img {
+.hero .deskart {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.hero .deskart > img {
   width: 100%;
   aspect-ratio: 2.5;
   min-height: 0;

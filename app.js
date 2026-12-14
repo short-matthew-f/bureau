@@ -1,8 +1,31 @@
 import * as m from './sim.js'
 import * as view from './view.js'
 import { icon, btn, fmt, money, time, go } from './ui.js'
-import { games, newCase, play, arc } from './cases.js'
-import { playView, carousel } from './play.js'
+import { games, newCase, play, stars } from './cases.js'
+import {
+  playView,
+  field,
+  carousel,
+  manual,
+  levelMap,
+  postalPanel,
+  stats,
+  advice,
+  starsHTML,
+  sky,
+} from './play.js'
+import { trajectory } from './routes.js'
+import { invest, postOffice, mailDelay, upgrades, price } from './mail.js'
+import { bindGestures } from './touch.js'
+let practice = null,
+  running = false,
+  timer,
+  turns = []
+const active = () => practice || s.games[current]
+function putGame(g) {
+  if (practice) practice = g
+  else s.games[current] = g
+}
 
 const $ = (sel) => document.querySelector(sel),
   main = $('#main'),
@@ -54,6 +77,21 @@ function validate(raw) {
     d.games.length !== 10
   )
     throw Error()
+  d.stars ??= d.wins.map((n) => Array(Math.min(n, 120)).fill(1))
+  d.postal ??= postOffice()
+  d.taps ??= 0
+  if (
+    !Array.isArray(d.stars) ||
+    d.stars.length !== 10 ||
+    !d.stars.every((row) => Array.isArray(row) && row.every((v) => int(v, 3))) ||
+    !int(d.taps, 1e12) ||
+    !list(d.postal.ranks, 4, 5) ||
+    d.postal.ranks.some((x, i) => x > upgrades[i][2]) ||
+    typeof d.postal.ink !== 'number' ||
+    d.postal.ink < 0 ||
+    !int(d.postal.delivered, 1e12)
+  )
+    throw Error()
   d.games.forEach((g, i) => {
     if (g === null) return
     if (
@@ -61,17 +99,48 @@ function validate(raw) {
       g.end ||
       g.level !== d.wins[i] ||
       !int(g.start, 4294967295) ||
-      (g.n != null && !int(g.n, 7))
+      !int(g.seed, 4294967295)
     )
       throw Error()
-    const sample = newCase(i, g.level, g.start)
-    if (g.n !== sample.n || !int(g.seed, 4294967295)) throw Error()
+    // Keep compatible desks in place. The two retired games and the new two-route puzzle use new boards.
+    if (g.edition == null) {
+      if ([2, 7, 8].includes(i)) {
+        d.games[i] = null
+        return
+      }
+      const prev = { ...newCase(i, g.level), ...g, note: '', legacy: true }
+      if (i === 0) Object.assign(prev, { tape: Array(49).fill(0), wanted: -1 })
+      if (i === 1) Object.assign(prev, { paths: [], clouds: [], wind: 0 })
+      if (i === 3) prev.fixed = []
+      if (i === 4) Object.assign(prev, { n: 4, bay: -1 })
+      if (i === 5)
+        Object.assign(prev, {
+          names: ['Ada', 'Bea', 'Cal', 'Dot', 'Eli'].slice(0, g.n),
+          cross: g.clues.map(() => false),
+          clues: g.clues.map((c) =>
+            c.replace(/watch/gi, 'clock').replace(/bag/gi, 'case').replace(/hat/gi, 'bow'),
+          ),
+        })
+      if (i === 6) prev.flags = []
+      if (i === 9) {
+        prev.misses = []
+        prev.twins = false
+      }
+      delete prev.tip
+      d.games[i] = g = prev
+    }
+    const sample = newCase(i, g.level)
+    if (
+      g.edition !== 2 ||
+      (g.n != null && (!int(g.n, 13) || g.n < 3 || (!g.legacy && sample.n !== g.n)))
+    )
+      throw Error()
     for (const [name, v] of Object.entries(sample))
       if (typeof v !== typeof g[name] || (Array.isArray(v) && !Array.isArray(g[name])))
         throw Error()
-    if (sample.b instanceof Array && g.b.length !== sample.b.length) throw Error()
+    if (sample.b && g.b.length !== (i === 5 ? g.n : g.n * g.n)) throw Error()
     if (i === 1 && !list(g.aim, 2, 100)) throw Error()
-    playView(g, false)
+    playView(g, false, d.postal)
   })
   return d
 }
@@ -119,11 +188,12 @@ function settings() {
  <hr>${btn('export', 'Export record' + icon('download'), 'sub spread wide')}
  ${btn('import', 'Import record' + icon('upload'), 'sub spread wide')}
  <hr>${btn('install', 'Install app' + icon('plus'), 'primary spread wide')}
- <p class="fine">Bureau of Lost &amp; Found · v1.0<br>${fmt(Math.floor(s.lifetime))} lifetime returns · ${m.limit(s) / 3600}h offline limit</p>`,
+ <p class="fine">Bureau of Lost &amp; Found · v2.0<br>${fmt(Math.floor(s.lifetime))} lifetime returns · ${m.limit(s) / 3600}h offline limit</p>`,
     'Personnel file',
   )
 }
 function render() {
+  document.body.classList.toggle('inCase', current >= 0)
   document.body.classList.toggle('still', !s.motion)
   const focus = document.activeElement?.dataset.a
   const nav = $('nav')
@@ -140,7 +210,9 @@ function render() {
     contracts: view.contracts,
   }
   main.innerHTML =
-    current >= 0 ? playView(s.games[current], undo.length) : view.heading(s, tab) + content[tab](s)
+    current >= 0
+      ? playView(active(), undo.length, s.postal, running, !!practice)
+      : view.heading(s, tab) + content[tab](s)
   priorityKey = view.priority(s)[2]
   if (focus && !modal.open)
     document.querySelector('[data-a="' + focus + '"]')?.focus({ preventScroll: true })
@@ -148,6 +220,8 @@ function render() {
 function navigate(dest, id = -1) {
   $('#toast').classList.remove('on')
   if (modal.open) modal.close()
+  stopMail()
+  practice = null
   tab = dest
   current = id
   undo = []
@@ -169,6 +243,7 @@ function live() {
     if (el) el.style.width = Math.min(100, val * 100) + '%'
   }
   const o = s.desk
+  set('stampValue', '+' + fmt(m.stampValue(s)))
   set('cash', money(o.cash))
   set('done', fmt(Math.floor(o.done)))
   set('toward', fmt(Math.floor(o.done)))
@@ -191,73 +266,293 @@ function live() {
     set('eta', time(Math.ceil((q.cost - o.cash) / m.rates(s).money)))
   }
 }
-function report(g) {
-  const won = g.end === 'won'
-  if (won) {
-    const award = m.finish(s, g.id, true)
-    navigate('departments')
-    dialog(
-      'Case closed',
-      `<p>${games[g.id][0]} · Case ${g.level + 1} solved.</p><div class="receipt">+${fmt(award.n)} returns &nbsp; +${money(award.pay)}<br>+0.5% permanent office speed</div><p>${s.job ? 'Your contract also advanced. ' : ''}The next case is ready when you are.</p>${btn('game-' + g.id, 'Next case' + go, 'primary wide')}${btn('tab-desk', 'Return to desk', 'sub wide')}`,
-      'Filed successfully',
-    )
-    if (m.milestones.includes(s.wins[g.id])) {
-      modal.querySelector('.receipt').innerHTML +=
-        `<br>Mastery · ${m.specialties[g.id][0]} +${fmt(m.specialties[g.id][1] * 100)}%`
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+function stopMail() {
+  clearTimeout(timer)
+  timer = null
+  turns = []
+  running = false
+}
+function startMail(d) {
+  if (!running) {
+    running = true
+    render()
+  }
+  if (d != null && turns.length < 2 && Math.abs((turns.at(-1) ?? active().dir) - d) !== 2)
+    turns.push(d)
+  if (!timer) mailBeat()
+}
+function mailBeat() {
+  timer = null
+  if (current !== 2 || !running || modal.open || document.hidden) {
+    stopMail()
+    return
+  }
+  const g = active(),
+    score = g.score
+  const moving = play(g, 'dir', turns.shift() ?? g.dir, s.postal.ranks)
+  if (score !== g.score) chime(710)
+  if (!moving || g.end) {
+    stopMail()
+    if (g.end) report(g)
+    else {
+      chime(155)
+      render()
     }
-    chime(880)
   } else {
-    g.end = null
+    $('#surface').innerHTML = field(g)
+    $('#caseStats').innerHTML = stats(g)
+    $('.cue').textContent = advice(g, true)
+    if (score !== g.score)
+      bump($('.objective b'), [{ scale: 1.25, color: '#b84521' }, { scale: 1 }])
+    timer = setTimeout(mailBeat, mailDelay(g))
+  }
+  save()
+}
+const memos = [
+  'All luggage accounted for. One suitcase has requested a holiday.',
+  'The sky has been cleared of unauthorized belongings.',
+  'The mail has arrived. Several letters predate their recipients.',
+  'All stations report a train. It may be the same train.',
+  'Two wrongs have been forged into a much larger wrong.',
+  'Everyone agrees on the facts. We have filed an incident report.',
+  'The files are in order. We can finally lose them alphabetically.',
+  'The exit is clear. Someone should tell the queue.',
+  'Your overtime has been paid yesterday.',
+  'Everyone has been found. One person was just standing behind you.',
+]
+const mailbag = [
+  'A visitor has reported a lost sense of direction. Please see the reverse of this form.',
+  'The department picnic will be held wherever we left the picnic.',
+  'The queue has gained legal personhood and must now take a number.',
+  'The ink budget has been redacted to save ink.',
+  'The spare key cabinet is locked. This is a known issue.',
+  'The suggestion box has suggested a larger box.',
+  'No further forms are required. Please confirm this in writing.',
+  'Your excellent work has been noticed. We are investigating the leak.',
+  'The missing hour has been returned to the clocks. Nobody has claimed the meeting.',
+  'A thank-you note has arrived. You have been authorized to feel appreciated.',
+  'A small cat has taken charge of the night shift. Productivity is up.',
+  'We have recovered the original copy of this memo. It says something else.',
+]
+function report(g) {
+  const id = g.id
+  if (g.end === 'won') {
+    const rating = stars(g),
+      row = s.stars[id]
+    if (g.level < 120) row[g.level] = Math.max(row[g.level] || 0, rating)
+    const again = !!practice
+    let reward = 'Best rating saved. Your current level is waiting.'
+    if (!again) {
+      const award = m.finish(s, id, true)
+      if (id === 2) {
+        s.postal.ink += g.bonus
+        s.postal.delivered += g.score
+      }
+      reward = `+${fmt(award.n)} returns &nbsp; +${money(award.pay)}<br>+0.5% permanent office speed${id === 2 ? '<br>+' + g.bonus + ' postmarks' : ''}${s.job ? '<br>Contract advanced' : ''}`
+      if (m.milestones.includes(s.wins[id]))
+        reward +=
+          ' <br>Mastery · ' + m.specialties[id][0] + ' +' + fmt(m.specialties[id][1] * 100) + '%'
+    }
+    navigate('departments')
+    const memo =
+      g.level % 4 === 0 ? memos[id] : mailbag[(g.level + id + g.chapter * 7) % mailbag.length]
+    const offer = id === 2 && !again && s.postal.ink >= price(s, 0) && !s.postal.ranks[0]
+    dialog(
+      !again && s.wins[id] === 120
+        ? 'Department complete'
+        : !again && s.wins[id] % 12 === 0
+          ? 'Chapter complete'
+          : 'Case closed',
+      `<div class="rating">${starsHTML(rating)}</div><p>${memo}</p><div class="receipt">${reward}</div>
+    ${btn('game-' + id, (again ? 'Resume level ' : 'Next level · ') + (s.wins[id] + 1) + go, 'primary wide')}
+    ${offer ? btn('loft', 'Buy sorting loft · 5 postmarks <small>+6 per hour, even offline</small>', 'sub wide') : ''}
+    ${btn('tab-departments', 'Departments', 'sub wide')}`,
+      games[id][2] + ' · Level ' + (g.level + 1),
+    )
+    ;[523, 659, 784, 1047].forEach((v, i) => setTimeout(() => chime(v), i * 85))
+  } else {
+    delete g.end
     g.stuck = true
     dialog(
-      'Review this case',
-      `<p>You can undo the last move, try this case again or file your partial work for a small payment.</p>${btn('undo', 'Undo last move', 'primary wide', undo.length ? '' : 'disabled')}${btn('restart', 'Restart case', 'sub wide')}${btn('partial', 'File partial work', 'sub wide')}`,
-      games[g.id][0],
+      'One more try?',
+      `<p>${['No moves left.', 'No flights left.', '', '', 'The shelf is full.', '', 'There’s no space for these files.', '', '', 'Out of guesses.'][id]} Your progress in the office is safe.</p>
+   ${undo.length ? btn('undo', 'Undo last move', 'primary wide') : ''}
+   ${[0, 1, 9].includes(id) ? btn('extra', 'Take 3 extra turns · Assisted', 'sub wide') : ''}
+   ${btn('restart', 'Restart level', 'sub wide')}
+   ${practice ? '' : btn('partial', 'File partial work', 'sub wide')}`,
+      games[id][0],
     )
   }
 }
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+function bump(el, frames, ms = 200) {
+  if (s.motion) el?.animate(frames, { duration: ms, easing: 'ease-out' })
+}
+async function animateMove(g, old, x, y) {
+  if (!s.motion) return
+  const cells = document.querySelectorAll('#surface [data-cell]')
+  if (g.id === 0 && (g.frames || g.note.startsWith('Make a line'))) {
+    const [a, b] = Number.isInteger(y) ? [x, y] : [old.sel, x]
+    if (cells[a] && cells[b]) {
+      const invalid = !g.frames
+      for (const [i, j] of [
+        [a, b],
+        [b, a],
+      ]) {
+        const from = cells[i].getBoundingClientRect(),
+          to = cells[j].getBoundingClientRect()
+        const there = { translate: `${to.x - from.x}px ${to.y - from.y}px`, zIndex: 3 }
+        bump(
+          cells[i],
+          invalid ? [{ translate: '0' }, there, { translate: '0' }] : [{ translate: '0' }, there],
+          invalid ? 180 : 95,
+        )
+      }
+      await wait(invalid ? 180 : 90)
+    }
+  }
+  if (g.frames) {
+    for (const [j, f] of g.frames.slice(0, 8).entries()) {
+      $('.carousel').outerHTML = carousel({ ...g, ...f })
+      chime(440 * 1.12 ** j)
+      await wait(130)
+      document.querySelectorAll('.gem').forEach((el, i) => {
+        if (f.drop[i] && !f.gone.includes(i))
+          bump(
+            el,
+            [{ transform: 'translateY(0)' }, { transform: 'translateY(' + 100 * f.drop[i] + '%)' }],
+            110,
+          )
+      })
+      await wait(105)
+    }
+  }
+  if (g.fx?.tracks) {
+    for (const [a, b] of g.fx.tracks) {
+      const start = cells[a].getBoundingClientRect(),
+        end = cells[b].getBoundingClientRect()
+      bump(
+        cells[a],
+        [
+          { transform: 'none' },
+          { transform: `translate(${end.x - start.x}px,${end.y - start.y}px)` },
+        ],
+        110,
+      )
+    }
+    await wait(100)
+  }
+  if (g.fx?.clear?.length) {
+    for (const j of g.fx.placed) {
+      cells[j].classList.add('pack' + ((Number.isInteger(y) ? y : old.sel) + 1))
+      cells[j].insertAdjacentHTML('beforeend', '<i></i>')
+    }
+    for (const j of g.fx.clear) cells[j].classList.add('clearing')
+    chime(790)
+    await wait(180)
+  }
+  if (g.id === 9 && g.score > old.score) {
+    old.b.forEach((v, i) => {
+      if (v === x) cells[i].classList.add('found')
+    })
+    await wait(210)
+  }
+}
 async function gameAction(act, x, y) {
-  if (busy || current < 0) return
-  // Keep the previous move valid on disk if a page is closed mid-animation.
-  const g = structuredClone(s.games[current])
-  if (g.stuck) {
-    report(g)
+  if (busy || current < 0 || modal.open) return
+  const old = active()
+  if (old.stuck) {
+    report(old)
     return
   }
-  if (act === 'dir' && current === 1) {
-    const [a, b] = g.aim
-    act = 'aim'
-    y = Math.min(60, Math.max(5, b + [-2, 0, 2, 0][x]))
-    x = Math.min(96, Math.max(12, a + [0, 2, 0, -2][x]))
+  if (current === 2) {
+    startMail(x)
+    return
   }
-  if (act !== 'hint' && act !== 'aim' && act !== 'select') {
-    undo.push(s.games[current])
-    if (undo.length > 64) undo.shift()
-  }
+  const g = structuredClone(old)
   busy = true
   try {
-    if (act === 'launch' && s.motion) {
-      const svg = $('#sky'),
-        ball = svg.lastElementChild.previousElementSibling
-      for (const [px, py] of arc(g.aim).filter((_, i) => i % 2 === 0)) {
-        ball.setAttribute('cx', px)
-        ball.setAttribute('cy', py)
-        await wait(12)
+    if (act === 'fly' && s.motion) {
+      g.aim = [x, y]
+      $('#surface').innerHTML = sky(g)
+      const pod = $('#pod')
+      const parcels = [...document.querySelectorAll('.delivery.caught')]
+      for (const [px, py] of trajectory(g).filter((_, i) => i % 3 === 0)) {
+        pod.setAttribute('transform', `translate(${px} ${py})`)
+        for (const el of parcels) {
+          const center = el.transform.baseVal[0].matrix
+          if (px >= center.e - 1 && !el.classList.contains('delivered')) {
+            el.classList.add('delivered')
+            chime(650 + px * 4)
+          }
+        }
+        await wait(13)
       }
     }
     play(g, act, x, y)
-    const frames = g.frames
+    if (
+      g.steps !== old.steps ||
+      ['clue', 'exclude'].includes(act) ||
+      (g.id === 8 && act === 'trace')
+    ) {
+      undo.push(old)
+      if (undo.length > 100) undo.shift()
+    }
+    if (!g.frames)
+      chime(
+        g.score > old.score
+          ? 680
+          : g.note && g.steps === old.steps
+            ? 195
+            : 400 + (g.steps % 5) * 28,
+      )
+    await animateMove(g, old, x, y)
+    const fx = g.fx
     delete g.frames
-    if (s.motion && frames)
-      for (const f of frames.slice(0, 6)) {
-        $('.carousel').outerHTML = carousel({ ...g, ...f })
-        chime(470)
-        await wait(165)
-      }
-    s.games[current] = g
+    delete g.fx
+    putGame(g)
     if (g.end) report(g)
-    if (current >= 0) render()
+    if (current >= 0) {
+      const focus = document.activeElement?.dataset.a,
+        offset = $('.cluelist')?.scrollTop
+      $('#surface').innerHTML = field(g)
+      if (offset) $('.cluelist').scrollTop = offset
+      $('#caseStats').innerHTML = stats(g)
+      $('.cue').textContent = g.note || advice(g, false)
+      $('[data-a="undo"]').disabled = !undo.length
+      if (focus && !modal.open) $('[data-a="' + focus + '"]')?.focus({ preventScroll: true })
+      if (g.id === 3 && old.b[x] !== g.b[x])
+        bump(
+          document.querySelectorAll('.track')[x],
+          [{ transform: 'rotate(-90deg)' }, { transform: 'rotate(0)' }],
+          150,
+        )
+      if (g.id === 5 && act === 'mark')
+        bump($('[data-mark="' + (x * g.n + y) + '"] svg'), [{ scale: 1.32 }, { scale: 1 }])
+      if (g.id === 9 && g.score > old.score) bump($('.crowd'), [{ opacity: 0.6 }, { opacity: 1 }])
+      if (g.id === 7 && g.steps > old.steps) {
+        const el = $('[data-crate="' + x + '"]'),
+          box = g.boxes[x],
+          delta = (old.boxes[x].p - box.p) / box.step
+        if (act !== 'drag')
+          bump(el, [
+            {
+              transform:
+                'translate' + (box.step === 1 ? 'X' : 'Y') + '(' + (delta * 100) / box.len + '%)',
+            },
+            { transform: 'none' },
+          ])
+      }
+      for (const j of fx?.merges || fx?.placed || [])
+        bump($('[data-cell="' + j + '"]'), [{ scale: '.9' }, { scale: '1.1' }, { scale: '1' }])
+      if (g.score > old.score || (g.id === 3 && g.steps > old.steps))
+        bump($('.objective b'), [
+          { color: '#d44924', scale: '1.16' },
+          { color: '#173e36', scale: '1' },
+        ])
+      if (fx?.fresh != null)
+        bump($('[data-cell="' + fx.fresh + '"]'), [{ scale: '.15' }, { scale: '1' }])
+    }
     save()
   } finally {
     busy = false
@@ -304,14 +599,112 @@ function action(code) {
     render()
     if (a === 'toggle') settings()
   }
-  if (a === 'undo' && undo.length) {
-    modal.close()
-    s.games[current] = undo.pop()
+  if (a === 'stamp') {
+    const { n } = m.stamp(s)
+    const el = document.createElement('b')
+    el.textContent = (s.taps % 10 ? '' : 'Triple! ') + '+' + fmt(n)
+    el.className = 'stamped'
+    $('.deskart').append(el)
+    setTimeout(() => el.remove(), 720)
+    bump(
+      $('.stampbtn .sprite'),
+      [{ translate: '0 -6px' }, { translate: '0 4px' }, { translate: '0 0' }],
+      140,
+    )
+    if (s.taps % 10 === 0) chime(774)
+    live()
+  }
+  if (['rules', 'map', 'postshop', 'restart'].includes(a) && running) {
+    stopMail()
     render()
   }
-  if (a === 'restart') {
+  if (a === 'pause') {
+    if (running) {
+      stopMail()
+      render()
+    } else startMail()
+  }
+  if (a === 'rules') {
+    const g = active()
+    const targets = [
+      'Finish with two moves left',
+      'Use up to ' + g.par + ' flights',
+      'Finish without a bump',
+      'Use up to ' + g.par + ' turns',
+      'Use up to ' + Math.floor(g.par) + ' swipes',
+      'Assign each owner once',
+      'Use up to ' + g.par + ' files',
+      'Match par',
+      'Use up to ' + g.par + ' ticks in total',
+      'Make no mistakes',
+    ]
+    dialog(
+      games[current][2],
+      '<p>' +
+        manual(g) +
+        '</p><div class="receipt">' +
+        targets[current] +
+        ' for three stars.</div><p class="fine">Hints cost one star each, down to one. A single star opens the next level.</p>' +
+        btn('close', 'Got it', 'primary wide'),
+      games[current][0],
+    )
+  }
+  if (a === 'loft' && !s.postal.ranks[0] && invest(s, 0)) {
+    modal
+      .querySelector('[data-a="loft"]')
+      .replaceWith(
+        Object.assign(document.createElement('p'), {
+          textContent: 'Sorting loft open · +6 postmarks per hour',
+        }),
+      )
+    chime(780)
+  }
+  if (a === 'postshop' || a === 'invest') {
+    if (a === 'invest' && invest(s, i)) {
+      render()
+      chime(740)
+    }
+    dialog('Postal upgrades', postalPanel(s), 'Dead Letter Office')
+  }
+  if (a === 'map')
+    dialog(
+      'Level map',
+      levelMap(s, current, i) +
+        (practice || s.wins[current] >= 120
+          ? btn('level-' + s.wins[current], 'Resume level ' + (s.wins[current] + 1), 'primary wide')
+          : ''),
+      games[current][0],
+    )
+  if (a === 'level' && i <= s.wins[current]) {
     modal.close()
-    s.games[current] = newCase(current, s.wins[current], s.games[current].start)
+    practice = i < s.wins[current] ? newCase(current, i) : null
+    undo = []
+    render()
+  }
+  if (a === 'undo' && undo.length) {
+    modal.close()
+    const prev = undo.pop()
+    prev.help = Math.max(prev.help, active().help)
+    putGame(prev)
+    render()
+  }
+  if (a === 'extra') {
+    const g = active()
+    delete g.stuck
+    g.left += 3
+    g.help++
+    modal.close()
+    render()
+  }
+  if (a === 'restart' && active().steps && !modal.open) {
+    dialog(
+      'Restart this level?',
+      `<p>Your current attempt will be reset.</p>${btn('reset', 'Restart level', 'primary wide')}${btn('close', 'Keep playing', 'sub wide')}`,
+      games[current][0],
+    )
+  } else if (a === 'restart' || a === 'reset') {
+    modal.close()
+    putGame(newCase(current, active().level))
     undo = []
     render()
   }
@@ -498,7 +891,7 @@ function wake() {
   if (t.elapsed >= 60 && !modal.open && current < 0) {
     dialog(
       'While you were away',
-      `<p>Your staff worked for ${time(t.dt)}${t.elapsed > t.dt ? ' (offline limit)' : ''}.</p><div class="receipt">+${fmt(t.n)} returns<br>+${money(t.pay)} in fees<br>+${time(t.gained)} lost time</div>
+      `<p>Your staff worked for ${time(t.dt)}${t.elapsed > t.dt ? ' (offline limit)' : ''}.</p><div class="receipt">+${fmt(t.n)} returns<br>+${money(t.pay)} in fees<br>+${time(t.gained)} lost time${t.ink >= 1 ? '<br>+' + fmt(t.ink) + ' postmarks' : ''}</div>
   <p>${m.ready(s) ? 'Your next posting is ready.' : s.job ? 'Your contract office worked the same hours.' : 'All earnings have been filed.'}</p>${btn('close', 'Continue' + go, 'primary wide')}`,
       'Shift report',
     )
@@ -518,51 +911,12 @@ $('#file').onchange = async (e) => {
   }
   e.target.value = ''
 }
-let start,
-  swiped = -Infinity
-document.addEventListener('pointerdown', (e) => {
-  if (current === 0 || current === 4)
-    start = e.target.closest('.carousel,.foundry')
-      ? { x: e.clientX, y: e.clientY, i: Number(e.target.closest('[data-index]')?.dataset.index) }
-      : null
-})
-document.addEventListener('pointerup', (e) => {
-  if (!start || busy || modal.open) return
-  const a = start
-  start = null
-  const dx = e.clientX - a.x,
-    dy = e.clientY - a.y
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 19) return
-  const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0
-  swiped = performance.now()
-  if (current === 4) gameAction('dir', d)
-  if (current === 0 && Number.isInteger(a.i)) {
-    const to = a.i + [-7, 1, 7, -1][d]
-    if (to >= 0 && to < 49) gameAction('swap', a.i, to)
-  }
-})
+bindGestures(main, () => (busy || modal.open || current < 0 ? null : active()), gameAction, action)
 document.addEventListener('click', (e) => {
-  if (performance.now() - swiped < 150) return
   const el = e.target.closest('[data-a]')
   if (el) {
     e.preventDefault()
     action(el.dataset.a)
-  }
-  const field = e.target.closest('#sky')
-  if (field && current === 1) {
-    const box = field.getBoundingClientRect()
-    gameAction(
-      'aim',
-      Math.min(96, Math.max(12, Math.round(((e.clientX - box.left) * 100) / box.width))),
-      Math.min(60, Math.max(5, Math.round(((e.clientY - box.top) * 68) / box.height))),
-    )
-  }
-})
-document.addEventListener('keydown', (e) => {
-  const d = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'].indexOf(e.key)
-  if (!modal.open && [1, 4, 8].includes(current) && d >= 0) {
-    e.preventDefault()
-    action('g-dir-' + d)
   }
 })
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -594,6 +948,7 @@ setInterval(() => {
 }, 5000)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    stopMail()
     m.tick(s)
     save()
   } else wake()
