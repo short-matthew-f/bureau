@@ -1,3 +1,4 @@
+import * as personnel from './personnel.js'
 import * as service from './service.js'
 import * as c from './precedents.js'
 import { postOffice } from './mail.js'
@@ -108,6 +109,7 @@ export function office() {
 export function fresh(now = Date.now()) {
   return {
     v: 1,
+    personnel: personnel.file(),
     taps: 0,
     book: c.book(),
     service: service.state(),
@@ -284,7 +286,11 @@ export function upgrade(s, o, i) {
   o.l[i]++
   return true
 }
-function credit(s, o, r, n) {
+function credit(s, o, r, n, dt = 0, offline = false) {
+  if (o === s.desk && s.personnel) {
+    personnel.track(s, goal(s), target(s), n, n * r.ratio, dt, offline)
+    s.personnel.fees += r.fee * n
+  }
   o.done += n
   o.cash += r.fee * n
   if (o === s.desk) {
@@ -304,7 +310,7 @@ function boundary(s, r) {
     s.post && b.mode === 2 && !r.automated ? (target(s) - b.progress) / r.service : Infinity,
   )
 }
-function work(s, o, seconds) {
+function work(s, o, seconds, clock = false, offline = false) {
   const isDesk = o === s.desk
   const before = isDesk ? s.book.progress : 0
   let n = 0,
@@ -312,7 +318,7 @@ function work(s, o, seconds) {
   while (seconds > 0) {
     const r = rates(s, o)
     const dt = isDesk ? Math.min(seconds, boundary(s, r)) : seconds
-    credit(s, o, r, r.speed * dt)
+    credit(s, o, r, r.speed * dt, clock ? dt : 0, offline)
     if (isDesk) c.complete(s, dt)
     n += r.speed * dt
     pay += r.money * dt
@@ -323,6 +329,7 @@ function work(s, o, seconds) {
 export function draft(s) {
   return {
     ...s,
+    personnel: structuredClone(s.personnel),
     service: structuredClone(s.service),
     book: structuredClone(s.book),
     desk: { ...s.desk, l: [...s.desk.l] },
@@ -389,7 +396,9 @@ export function tick(s, now = Date.now()) {
   if (s.job) work(s, s.job, dt)
   const b = s.book
   const before = [b.bypass, b.packed, ...b.files]
-  const earned = work(s, s.desk, dt)
+  const earned = work(s, s.desk, dt, true, elapsed >= 60)
+  if (elapsed >= 60) s.personnel.away += dt
+  personnel.sample(s, rates(s).speed)
   return {
     elapsed,
     dt,
@@ -417,9 +426,11 @@ function transfer(s, bonus = 0) {
 }
 export function promote(s) {
   if (!ready(s) || s.post === posts.length - 1) return false
+  personnel.transfer(s, true)
   const bonus = grant(s)
   s.book.path[s.post] = s.post ? s.book.mode : s.book.order + 1
   s.post++
+  s.personnel.highest = Math.max(s.personnel.highest, s.post)
   transfer(s, bonus)
   return true
 }
@@ -429,6 +440,7 @@ export function retire(s, challenge = false, commission = choices(s)[0]) {
   if (!earned || (commission !== undefined && !choices(s).includes(commission))) return false
   if (commission) s.service.patents[commission] = true
   const won = s.post === 7 && ready(s)
+  personnel.transfer(s, won)
   s.medals += earned
   if (won) s.seals = Math.min(3, s.seals + 1)
   if (won) service.produce(s, 3600 * (s.book.challenge ? 24 : 12))
@@ -491,6 +503,9 @@ export function dispatch(s, mask) {
   const n = Math.min(Math.max(0, goal(s) - s.desk.done), (goal(s) * a.returns) / 200)
   const q = Math.min(Math.max(0, target(s) - s.book.progress), (target(s) * a.service) / 200)
   if (!n && !q && !a.speed && !a.seats) return false
+  personnel.track(s, goal(s), target(s), n, q)
+  s.personnel.teams++
+  if (s.post === 6 && !(mask & (mask - 1))) personnel.event(s, 2)
   s.desk.done += n
   s.lifetime += n
   s.book.progress += q

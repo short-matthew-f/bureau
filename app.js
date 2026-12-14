@@ -1,3 +1,6 @@
+import * as personnel from './personnel.js'
+import * as vault from './vault.js'
+import * as records from './records.js'
 import * as paperwork from './paperwork.js'
 import * as exhibits from './exhibits.js'
 import * as d from './service.js'
@@ -110,6 +113,7 @@ function validate(raw) {
     throw Error()
   c.restore(d)
   restoreService(d)
+  personnel.restore(d)
   if (d.job?.id === 6 && !(typeof d.job.links === 'number' && d.job.links >= 0)) throw Error()
   d.stars ??= d.wins.map((n) => Array(Math.min(n, 120)).fill(1))
   d.postal ??= postOffice()
@@ -204,9 +208,24 @@ function toast(message) {
   el.classList.add('on')
   notice = setTimeout(() => el.classList.remove('on'), 2900)
 }
+let rollWarning = false
+function reviewFile() {
+  personnel.review(s)
+  const el = $('.personnel')
+  if (el) {
+    el.classList.toggle('new', !!personnel.unread(s))
+    el.setAttribute('aria-label', 'Personnel file · ' + personnel.unread(s) + ' unread')
+  }
+}
 function save() {
+  reviewFile()
   try {
     localStorage.setItem(key, JSON.stringify(s))
+    if (vault.roll(s) === false && !rollWarning) {
+      rollWarning = true
+      toast('Backup storage full. Export a record in Settings.')
+    }
+    vault.sync('auto', s, validate, dialog, reviewCopy, toast)
   } catch {
     if (!mutedError) toast('Storage unavailable. Export a copy in Settings.')
     mutedError = true
@@ -218,6 +237,15 @@ function dialog(title, body, tag = 'Bureau notice') {
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
 }
+dialog.active = () => modal.open && ['Save protection','Review records'].includes($('#modal-title').textContent)
+function reviewCopy(incoming, linked = false) {
+  preview = incoming
+  vault.compare(s, incoming, linked, dialog)
+}
+modal.addEventListener('close', () => {
+  if (vault.pending()) vault.unlink()
+  preview = null
+})
 function settings() {
   let backup = false,
     serviceBackup = false
@@ -230,7 +258,7 @@ function settings() {
     `<p>Office records are saved automatically on this device. Export a copy to transfer your career.</p>
  ${btn('toggle', 'Sound effects <b>' + (s.sound ? 'On' : 'Off') + '</b>', 'sub spread wide')}
  ${btn('motion', 'Motion <b>' + (s.motion ? 'On' : 'Off') + '</b>', 'sub spread wide')}
- <hr>${btn('export', 'Export record' + icon('download'), 'sub spread wide')}
+ <hr>${btn('vault', 'Save protection' + icon('archive'), 'sub spread wide')}${btn('export', 'Export record' + icon('download'), 'sub spread wide')}
  ${serviceBackup ? btn('backup-service', 'Export pre-5.0 record' + icon('download'), 'sub spread wide') : ''}
  ${backup ? btn('backup', 'Export pre-4.0 record' + icon('download'), 'sub spread wide') : ''}
  ${btn('import', 'Import record' + icon('upload'), 'sub spread wide')}
@@ -245,6 +273,7 @@ function deskScroll() {
 }
 window.addEventListener('scroll', deskScroll, { passive: true })
 function render() {
+  document.body.dataset.ink = s.personnel.ink
   document.body.classList.toggle('inCase', current >= 0)
   document.body.classList.toggle('still', !s.motion)
   const focus = document.activeElement?.dataset.a
@@ -665,6 +694,22 @@ function action(code) {
     return
   }
   if (!['sound', 'toggle', 'stamp', 'upgrade', 'study', 'fund', 'advance'].includes(a)) chime(365)
+  if (a === 'records') {
+    records.show(s, v, w, dialog)
+    document.body.dataset.ink = s.personnel.ink
+    save()
+    return
+  }
+  if (a === 'vault') return vault.show(s, validate, dialog)
+  if (a === 'sync') return vault.sync(v, s, validate, dialog, reviewCopy, toast)
+  if (a === 'snapshot') {
+    try {
+      reviewCopy(vault.snapshot(i, validate))
+    } catch {
+      toast('Copy unavailable.')
+    }
+    return
+  }
   if (a === 'compare') {
     const position = modal.open ? modal.scrollTop : 0
     paperwork.compare(s, w, i, dialog)
@@ -1068,6 +1113,12 @@ function action(code) {
   if (a === 'retire') {
     if (['ok', 'hard'].includes(v) && commission === undefined && m.choices(s).length)
       return reviewRetirement()
+    if (['ok', 'hard'].includes(v) && !vault.checkpoint(0, s))
+      return dialog(
+        'Checkpoint unavailable',
+        '<p>Export this record and free space before retiring.</p>' +
+          btn('export', 'Export record', 'sub wide'),
+      )
     if (['ok', 'hard'].includes(v) && m.retire(s, v === 'hard', commission)) {
       navigate('desk')
       feel.promotion(sound)
@@ -1141,6 +1192,13 @@ function action(code) {
   }
   if (a === 'import') $('#file').click()
   if (a === 'restore' && preview) {
+    if (!vault.checkpoint(1, s))
+      return dialog(
+        'Restore paused',
+        '<p>There is no space for an undo copy. Your career is unchanged.</p>',
+      )
+    if (vault.pending()) vault.attach()
+    else vault.unlink()
     s = preview
     preview = null
     navigate('desk')
@@ -1177,11 +1235,7 @@ $('#file').onchange = async (e) => {
   try {
     const file = e.target.files[0]
     if (!file) return
-    preview = validate(await file.text())
-    dialog(
-      'Replace this career?',
-      `<p>Load ${m.posts[preview.post][0]} with ${m.totalWins(preview)} solved cases? This will overwrite this device’s record.</p>${btn('restore', 'Replace record', 'primary wide')}`,
-    )
+    reviewCopy(validate(await file.text()))
   } catch {
     dialog('Unrecognized record', '<p>Your current career is unchanged.</p>')
   }
@@ -1248,6 +1302,16 @@ try {
   if (raw) {
     try {
       s = validate(raw)
+      if (
+        !Object.hasOwn(JSON.parse(raw), 'personnel') &&
+        !localStorage.getItem(key + '.before-personnel')
+      ) {
+        try {
+          localStorage.setItem(key + '.before-personnel', raw)
+        } catch {
+          toast('Export a backup in Settings.')
+        }
+      }
       if (
         !Object.hasOwn(JSON.parse(raw), 'service') &&
         !localStorage.getItem(key + '.before-service')

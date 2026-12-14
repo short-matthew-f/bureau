@@ -1,0 +1,120 @@
+.personnel {
+  position: relative;
+}
+.personnel.new:after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  background: var(--gold);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--green);
+}
+@media (max-width: 385px), (min-width: 701px) and (max-width: 860px) {
+  .brand span {
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+  .tool {
+    width: 40px;
+  }
+}
+@media (max-width: 345px), (min-width: 701px) and (max-width: 780px) {
+  .brand span {
+    display: none;
+  }
+}
+.fileLedger {
+  background: var(--green);
+  color: var(--white);
+  padding: 13px;
+  font-size: 13px;
+  border-bottom: 3px solid var(--gold);
+  margin-bottom: 6px;
+}
+.fileLedger small,
+.fileLedger > svg {
+  color: var(--gold);
+}
+.fileLedger svg {
+  display: block;
+  margin: 6px 0;
+}
+.idcard {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.idcard svg {
+  flex: none;
+}
+.idcard strong {
+  display: block;
+  font: 700 22px/1.15 Cond;
+  margin-top: 4px;
+}
+.recordLink {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+  min-height: 48px;
+  width: 100%;
+  text-align: left;
+  font-size: 15px;
+}
+.recordLink span {
+  flex: 1;
+}
+.recordLink b,
+.citation {
+  font-size: 13px;
+  color: var(--orange);
+}
+.citation {
+  padding: 6px;
+  background: #fff0ca;
+}
+.dispatch {
+  border-top: 1px solid var(--line);
+  margin: 6px 0;
+}
+.dispatch summary {
+  cursor: pointer;
+  padding: 9px 0;
+  font-weight: 700;
+}
+.dispatch small {
+  display: block;
+  float: right;
+  font-size: 10px;
+  max-width: 52%;
+}
+.dispatch[open] {
+  background: #f4f1e4;
+  padding: 0 10px 6px;
+  border-left: 3px solid var(--orange);
+}
+.dispatch p {
+  clear: both;
+  font: 14px/1.55 var(--mono);
+}
+.inkset {
+  display: flex;
+  gap: 5px;
+}
+.inkset button {
+  flex: 1;
+  padding: 6px;
+}
+body[data-ink='1'] .stampbtn,
+.inkset button:nth-child(2) {
+  background: #224f87;
+  color: white;
+}
+body[data-ink='2'] .stampbtn,
+.inkset button:nth-child(3) {
+  background: #843048;
+  color: white;
+}

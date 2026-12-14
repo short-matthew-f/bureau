@@ -1,3 +1,4 @@
+import { unread } from './personnel.js'
 import * as paperwork from './paperwork.js'
 import * as exhibits from './exhibits.js'
 import * as c from './precedents.js'
@@ -17,11 +18,18 @@ export const tabs = [
 export function toolbar(s) {
   return (
     btn(
+      'records',
+      icon('id-card', 22),
+      'tool personnel' + (unread(s) ? ' new' : ''),
+      `aria-label="Personnel file · ${unread(s)} unread" title="Personnel file"`,
+    ) +
+    btn(
       'sound',
       icon(s.sound ? 'volume-2' : 'volume-x', 21),
       'tool',
       `aria-label="Turn sound ${s.sound ? 'off' : 'on'}" title="Sound ${s.sound ? 'on' : 'off'}"`,
-    ) + btn('settings', icon('settings', 21), 'tool', 'aria-label="Settings" title="Settings"')
+    ) +
+    btn('settings', icon('settings', 21), 'tool', 'aria-label="Settings" title="Settings"')
   )
 }
 export function heading(s, tab) {
