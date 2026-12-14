@@ -8,16 +8,16 @@ import {
   face,
   describe,
   field,
-  carousel,
   manual,
   levelMap,
   postalPanel,
   stats,
   advice,
   starsHTML,
-  sky,
 } from './play.js'
-import { trajectory } from './routes.js'
+import { audio, interrupt, moving, timeline } from './motion.js'
+import * as feel from './feedback.js'
+import { sortScene, flightScene, foldersScene, portraitScene } from './scenes.js'
 import { nightShift, invest, postOffice, mailDelay, upgrades, price } from './mail.js'
 import { bindGestures } from './touch.js'
 let practice = null,
@@ -44,7 +44,9 @@ let s = m.fresh(),
   busy = false,
   priorityKey = '',
   mutedError = false
-let sound, notice, installer, preview
+let notice, installer, preview
+const sound = audio(() => s.sound)
+const { chime } = sound
 let budget
 function validate(raw) {
   if (raw.length > 1e6 || /[<>]/.test(raw)) throw Error()
@@ -184,22 +186,6 @@ function save() {
     mutedError = true
   }
 }
-function chime(hz = 440) {
-  if (!s.sound || !window.AudioContext) return
-  sound ??= new AudioContext()
-  if (sound.state === 'suspended') sound.resume()
-  const o = sound.createOscillator(),
-    a = sound.createGain(),
-    t = sound.currentTime
-  o.frequency.value = hz
-  o.type = 'sine'
-  a.gain.setValueAtTime(0.045, t)
-  a.gain.exponentialRampToValueAtTime(0.0001, t + 0.15)
-  o.connect(a)
-  a.connect(sound.destination)
-  o.start()
-  o.stop(t + 0.16)
-}
 function dialog(title, body, tag = 'Bureau notice') {
   modal.innerHTML = `<div class="spread"><small>${tag}</small>${btn('close', icon('x'), 'link', 'aria-label="Close"')}</div><h2 id="modal-title">${title}</h2>${body}`
   if (!modal.open) modal.showModal()
@@ -295,7 +281,7 @@ function live() {
     set('eta', time(Math.ceil((q.cost - o.cash) / m.rates(s).money)))
   }
 }
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 function stopMail() {
   clearTimeout(timer)
   timer = null
@@ -321,14 +307,12 @@ function mailBeat() {
     return
   }
   const g = active(),
-    score = g.score
-  const moving = play(g, 'dir', turns.shift() ?? g.dir, s.postal.ranks)
-  if (score !== g.score) chime(710)
-  if (!moving || g.end) {
+    old = { ...g, body: g.body.slice() }
+  const moved = play(g, 'dir', turns.shift() ?? g.dir, s.postal.ranks)
+  if (!moved || g.end) {
     stopMail()
     if (g.end) report(g)
     else {
-      chime(155)
       render()
     }
   } else if (g.pace === 2) {
@@ -339,10 +323,10 @@ function mailBeat() {
     $('#caseStats').innerHTML = stats(g)
     $('.steering').textContent = turns.map((i) => '↑→↓←'[i]).join('')
     $('.cue').textContent = g.note || advice(g, true)
-    if (score !== g.score)
-      bump($('.objective b'), [{ scale: 1.25, color: '#b84521' }, { scale: 1 }])
+
     timer = setTimeout(mailBeat, mailDelay(g))
   }
+  if (!g.end) feel.mail(g, old, moved, mailDelay(g), sound)
   save()
 }
 const memos = [
@@ -446,7 +430,7 @@ function report(g) {
     ${btn('tab-departments', 'Departments', 'sub wide')}`,
       games[id][2] + ' · Level ' + (g.level + 1),
     )
-    ;[523, 659, 784, 1047].forEach((v, i) => setTimeout(() => chime(v), i * 85))
+    feel.award(modal, rating, sound)
   } else {
     delete g.end
     g.stuck = true
@@ -461,107 +445,7 @@ function report(g) {
     )
   }
 }
-function bump(el, frames, ms = 200) {
-  if (s.motion) el?.animate(frames, { duration: ms, easing: 'ease-out' })
-}
-async function animateMove(g, old, x, y) {
-  if (!s.motion) return
-  const cells = document.querySelectorAll('#surface [data-cell]')
-  if (g.id === 0 && (g.frames || g.note.startsWith('Make a line'))) {
-    const [a, b] = Number.isInteger(y) ? [x, y] : [old.sel, x]
-    if (a !== b && cells[a] && cells[b]) {
-      const invalid = !g.frames
-      for (const [i, j] of [
-        [a, b],
-        [b, a],
-      ]) {
-        const from = cells[i].getBoundingClientRect(),
-          to = cells[j].getBoundingClientRect()
-        const there = { translate: `${to.x - from.x}px ${to.y - from.y}px`, zIndex: 3 }
-        bump(
-          cells[i],
-          invalid ? [{ translate: '0' }, there, { translate: '0' }] : [{ translate: '0' }, there],
-          invalid ? 180 : 95,
-        )
-      }
-      await wait(invalid ? 180 : 90)
-    }
-  }
-  if (g.frames) {
-    for (const [j, f] of g.frames.slice(0, 8).entries()) {
-      $('.carousel').outerHTML = carousel({ ...g, ...f })
-      if (f.stops?.length) {
-        const items = document.querySelectorAll('.gem')
-        for (const [index, stop] of f.stops.entries()) {
-          const from = items[f.origins[index]].getBoundingClientRect(),
-            to = items[stop].getBoundingClientRect()
-          const dx = from.left - to.left,
-            dy = from.top - to.top
-          const ticket = document.createElement('span')
-          ticket.className = 'dispatch'
-          ticket.textContent = 'P'
-          items[stop].append(ticket)
-          items[stop].style.zIndex = 6
-          bump(
-            ticket,
-            [
-              { translate: dx + 'px ' + dy + 'px', rotate: '-15deg' },
-              { translate: dx / 2 + 'px ' + (dy / 2 - 24) + 'px', scale: 1.25 },
-              { translate: '0 0', rotate: '10deg' },
-            ],
-            200,
-          )
-        }
-        chime(988)
-        await wait(195)
-      }
-      chime(440 * 1.12 ** j)
-      await wait(130)
-      document.querySelectorAll('.gem').forEach((el, i) => {
-        if (f.drop[i] && !f.gone.includes(i))
-          bump(
-            el,
-            [{ transform: 'translateY(0)' }, { transform: 'translateY(' + 100 * f.drop[i] + '%)' }],
-            110,
-          )
-      })
-      await wait(105)
-    }
-  }
-  if (g.fx?.tracks) {
-    for (const [a, b] of g.fx.tracks) {
-      const start = cells[a].getBoundingClientRect(),
-        end = cells[b].getBoundingClientRect()
-      bump(
-        cells[a],
-        [
-          { transform: 'none' },
-          { transform: `translate(${end.x - start.x}px,${end.y - start.y}px)` },
-        ],
-        110,
-      )
-    }
-    await wait(100)
-  }
-  if (g.fx?.clear?.length) {
-    for (const j of g.fx.placed) {
-      cells[j].classList.add('pack' + ((Number.isInteger(y) ? y : old.sel) + 1))
-      cells[j].insertAdjacentHTML('beforeend', '<i></i>')
-    }
-    for (const j of g.fx.clear) cells[j].classList.add('clearing')
-    chime(790)
-    if (g.score - old.score > 1) setTimeout(() => chime(988), 55)
-    if (old.leftClip && !g.leftClip) setTimeout(() => chime(1185), 105)
-    await wait(180)
-  }
-  if (g.id === 9 && g.score > old.score) {
-    old.b.forEach((v, i) => {
-      if (v === x) cells[i].classList.add('found')
-    })
-    await wait(210)
-  }
-}
-async function gameAction(act, x, y) {
+async function gameAction(act, x, y, drag) {
   if (busy || current < 0 || modal.open) return
   const old = active()
   if (old.stuck) {
@@ -575,23 +459,6 @@ async function gameAction(act, x, y) {
   const g = structuredClone(old)
   busy = true
   try {
-    if (act === 'fly' && s.motion) {
-      g.aim = [x, y]
-      $('#surface').innerHTML = sky(g)
-      const pod = $('#pod')
-      const parcels = [...document.querySelectorAll('.delivery.caught')]
-      for (const [px, py] of trajectory(g).filter((_, i) => i % 3 === 0)) {
-        pod.setAttribute('transform', `translate(${px} ${py})`)
-        for (const el of parcels) {
-          const center = el.transform.baseVal[0].matrix
-          if (px >= center.e - 1 && !el.classList.contains('delivered')) {
-            el.classList.add('delivered')
-            chime(650 + px * 4)
-          }
-        }
-        await wait(13)
-      }
-    }
     play(g, act, x, y)
     if (
       g.steps !== old.steps ||
@@ -601,68 +468,46 @@ async function gameAction(act, x, y) {
       undo.push(old)
       if (undo.length > 100) undo.shift()
     }
-    if (!g.frames)
-      chime(
-        g.score > old.score
-          ? 680
-          : g.note && g.steps === old.steps
-            ? 195
-            : 400 + (g.steps % 5) * 28,
-      )
-    await animateMove(g, old, x, act === 'send' ? x : y)
-    const fx = g.fx
-    delete g.frames
-    delete g.fx
-    putGame(g)
-    if (g.end) report(g)
-    if (current >= 0) {
-      const aimFocus = document.activeElement?.id === 'sky',
-        focus = document.activeElement?.dataset.a,
-        offset = $('.cluelist')?.scrollTop
-      $('#surface').innerHTML = field(g)
-      if (offset) $('.cluelist').scrollTop = offset
-      if (g.evidence?.length) $('.cluelist .evidence')?.scrollIntoView({ block: 'nearest' })
-      $('#caseStats').innerHTML = stats(g)
-      $('.cue').textContent = g.note || advice(g, false)
-      $('[data-a="undo"]').disabled = !undo.length
-      if (aimFocus && !modal.open) $('#sky')?.focus({ preventScroll: true })
-      if (focus && !modal.open) $('[data-a="' + focus + '"]')?.focus({ preventScroll: true })
-      if (g.id === 3 && old.b[x] !== g.b[x])
-        bump(
-          document.querySelectorAll('.track')[x],
-          [
-            { transform: act === 'reverse' ? 'rotate(90deg)' : 'rotate(-90deg)' },
-            { transform: 'rotate(0)' },
-          ],
-          150,
-        )
-      if (g.id === 5 && act === 'mark')
-        bump($('[data-mark="' + (x * g.n + y) + '"] svg'), [{ scale: 1.32 }, { scale: 1 }])
-      if (g.id === 9 && g.score > old.score) bump($('.crowd'), [{ opacity: 0.6 }, { opacity: 1 }])
-      if (g.id === 7 && g.steps > old.steps) {
-        const el = $('[data-crate="' + x + '"]'),
-          box = g.boxes[x],
-          delta = (old.boxes[x].p - box.p) / box.step
-        if (act !== 'drag')
-          bump(el, [
-            {
-              transform:
-                'translate' + (box.step === 1 ? 'X' : 'Y') + '(' + (delta * 100) / box.len + '%)',
-            },
-            { transform: 'none' },
-          ])
-      }
-      for (const j of fx?.merges || fx?.placed || [])
-        bump($('[data-cell="' + j + '"]'), [{ scale: '.9' }, { scale: '1.1' }, { scale: '1' }])
-      if (g.score > old.score || (g.id === 3 && g.steps > old.steps))
-        bump($('.objective b'), [
-          { color: '#d44924', scale: '1.16' },
-          { color: '#173e36', scale: '1' },
-        ])
-      if (fx?.fresh != null)
-        bump($('[data-cell="' + fx.fresh + '"]'), [{ scale: '.15' }, { scale: '1' }])
+    // Publish the durable position before any animation yields. If the app is
+    // backgrounded midway through a cascade, pagehide saves the resolved move.
+    const { fx } = g
+    const settled = { ...g }
+    delete settled.frames
+    delete settled.fx
+    if (!g.end) putGame(settled)
+    const tiles =
+      fx?.tracks && moving() ? [...document.querySelectorAll('.foundry [data-cell]')] : null
+    // Let the old scene play only when its previous contents are essential.
+    // Quick inputs such as successive turns or swipes render immediately.
+    try {
+      if (g.id === 0) await sortScene(g, old, x, act === 'send' ? x : y, drag, sound)
+      if (g.id === 1 && act === 'fly') await flightScene({ ...old, aim: [x, y] }, sound)
+      if (fx?.placed) await foldersScene(g, old, y, sound)
+      if (g.id === 9 && g.score > old.score) await portraitScene(old, x, sound)
+    } catch (error) {
+      console.error('Interrupted scene', error)
     }
-    save()
+    const aimFocus = document.activeElement?.id === 'sky',
+      focus = document.activeElement?.dataset.a,
+      offset = $('.cluelist')?.scrollTop
+    $('#surface').innerHTML = field(settled)
+    if (offset) $('.cluelist').scrollTop = offset
+    if (g.evidence?.length) $('.cluelist .evidence')?.scrollIntoView({ block: 'nearest' })
+    $('#caseStats').innerHTML = stats(g)
+    $('.cue').textContent = g.note || advice(g, false)
+    $('[data-a="undo"]').disabled = !undo.length
+    if (aimFocus && !modal.open) $('#sky')?.focus({ preventScroll: true })
+    if (focus && !modal.open) $('[data-a="' + focus + '"]')?.focus({ preventScroll: true })
+    try {
+      feel.afterMove(settled, old, act, x, y, drag, fx, tiles, sound)
+      if (g.end === 'won' && [3, 4, 5, 7, 8].includes(g.id)) await timeline(g.id === 3 ? 320 : 220)
+    } finally {
+      if (g.end) {
+        putGame(settled)
+        report(settled)
+      }
+      save()
+    }
   } finally {
     busy = false
   }
@@ -692,36 +537,28 @@ function action(code) {
     gameAction(v, Number(w), Number(code.split('-')[3]))
     return
   }
-  if (!['sound', 'toggle'].includes(a)) chime(365)
+  if (!['sound', 'toggle', 'stamp', 'upgrade', 'study', 'fund', 'advance'].includes(a)) chime(365)
   if (a === 'tab') navigate(v)
   if (a === 'game') navigate('departments', i)
   if (a === 'close') modal.close()
   if (a === 'settings') settings()
   if (a === 'motion') {
     s.motion = !s.motion
+    if (!s.motion) interrupt()
     settings()
     render()
   }
   if (a === 'sound' || a === 'toggle') {
     s.sound = !s.sound
-    chime()
+    if (s.sound) chime()
+    else sound.mute()
     render()
     if (a === 'toggle') settings()
   }
   if (a === 'stamp') {
     const { n } = m.stamp(s)
-    const el = document.createElement('b')
-    el.textContent = (s.taps % 10 ? '' : 'Triple! ') + '+' + fmt(n)
-    el.className = 'stamped'
-    $('.deskart').append(el)
-    setTimeout(() => el.remove(), 720)
-    bump(
-      $('.stampbtn svg'),
-      [{ translate: '0 -6px' }, { translate: '0 4px' }, { translate: '0 0' }],
-      140,
-    )
-    if (s.taps % 10 === 0) chime(774)
     live()
+    feel.stamp('+' + fmt(n), s.taps, sound)
   }
   if (['rules', 'map', 'postshop', 'restart'].includes(a) && running) {
     stopMail()
@@ -903,6 +740,7 @@ function action(code) {
     const o = w === 'job' ? s.job : s.desk
     if (m.upgrade(s, o, i)) {
       render()
+      feel.purchase('[data-a="' + code + '"]', sound)
       toast(m.stations[i][0] + ' upgraded to level ' + o.l[i])
     }
   }
@@ -950,6 +788,7 @@ function action(code) {
       o.l = p.levels
       modal.close()
       render()
+      feel.purchase('.upgrade', sound)
       toast('Bulk upgrades filed.')
     }
   }
@@ -960,6 +799,7 @@ function action(code) {
   }
   if (a === 'study' && m.research(s, i, !!Number(w))) {
     render()
+    feel.purchase('[data-a="' + code + '"]', sound)
     toast('Research filed.')
   }
   if (a === 'sign' && m.sign(s, i)) render()
@@ -998,11 +838,13 @@ function action(code) {
   }
   if (a === 'advance' && m.promote(s)) {
     navigate('desk')
+    feel.promotion(sound)
     toast('Promoted to ' + m.posts[s.post][1] + '!')
   }
   if (a === 'retire') {
     if (v === 'ok' && m.retire(s)) {
       navigate('desk')
+      feel.promotion(sound)
       toast('A new career begins.')
     } else reviewRetirement()
   }

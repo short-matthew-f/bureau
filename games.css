@@ -339,34 +339,6 @@
   z-index: 2;
   font-size: clamp(14px, 4vw, 22px);
 }
-.gem.pop img {
-  animation: burst 0.16s both;
-}
-.gem.pop:before {
-  content: '✧';
-  position: absolute;
-  color: #ffdf72;
-  font-size: 32px;
-  animation: spark 0.22s both;
-}
-@keyframes burst {
-  45% {
-    scale: 1.25;
-  }
-  100% {
-    scale: 0;
-    opacity: 0.2;
-  }
-}
-@keyframes spark {
-  0% {
-    scale: 0.1;
-  }
-  100% {
-    scale: 2;
-    opacity: 0;
-  }
-}
 /* Aim independently of the display. The 14px inset matches padAim(). */
 .airspace {
   position: relative;
@@ -802,18 +774,6 @@
   opacity: 0.72;
   scale: 0.93;
 }
-.paperfile.clearing {
-  animation: clear 0.19s both;
-}
-@keyframes clear {
-  50% {
-    background: #ffcf54;
-    filter: brightness(2);
-  }
-  100% {
-    opacity: 0;
-  }
-}
 /* Sliding crates */
 .dock {
   --lane: calc(100% / 6);
@@ -1056,6 +1016,9 @@
 .rating {
   margin: 20px 0;
 }
+.rating {
+  position: relative;
+}
 .rating svg {
   width: 47px;
   height: 47px;
@@ -1064,7 +1027,7 @@
   transform: translateY(-7px);
 }
 .rating .bright {
-  animation: star 0.45s backwards;
+  animation: star 0.34s cubic-bezier(0.26, 0.68, 0.34, 1) backwards;
 }
 .rating .bright:nth-child(2) {
   animation-delay: 0.11s;
@@ -1077,8 +1040,13 @@
     scale: 0;
     rotate: -40deg;
   }
-  70% {
-    scale: 1.28;
+  51% {
+    scale: 1.14 0.91;
+    rotate: 5deg;
+  }
+  74% {
+    scale: 0.96 1.04;
+    rotate: -1deg;
   }
 }
 @media (max-width: 375px) {
@@ -1701,7 +1669,7 @@
     inset 0 0 16px #edffaf;
   z-index: 1;
 }
-.gem.ticket::before {
+.gem.labelPreview::before {
   content: attr(data-ticket);
   position: absolute;
   left: 0;
@@ -1773,4 +1741,88 @@
   box-shadow: 0 1px 4px #10271e;
   border: 2px solid #45ccb2;
   z-index: 6;
+}
+
+/* Effect layers sit above the artwork without changing hit areas or flow. */
+.offcut,
+.board > .offcut,
+.board > .sweep,
+.board > .chainCount {
+  position: absolute;
+  z-index: 10;
+  pointer-events: none;
+  user-select: none;
+}
+.offcut {
+  width: 4px;
+  height: 7px;
+  border-radius: 1px;
+  box-shadow: 0 1px 1px #54341444;
+}
+.sweep {
+  background: #fffdeb;
+  box-shadow: 0 0 9px 3px #ffd561;
+}
+.sweep.across {
+  left: 0;
+  right: 0;
+  height: 4px;
+}
+.sweep.down {
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+.board > .chainCount {
+  left: 43%;
+  top: 38%;
+  color: #fff5c2;
+  line-height: 1;
+  font: 700 clamp(28px, 5dvh, 46px) Cond;
+  text-shadow:
+    0 2px 1px #162c25,
+    0 0 6px #172f26;
+}
+.gem .dispatch {
+  pointer-events: none;
+}
+.mailgrid .mhead {
+  z-index: 4;
+}
+.mailgrid .segment {
+  z-index: 2;
+}
+.railway .track,
+.stampbtn svg,
+.crowd svg,
+.objective svg {
+  transform-origin: center;
+  transform-box: fill-box;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still)
+    .pressed:not(.dragging):is(.gem, .crowd button, .railway button, .trays button)
+    > :is(img, svg, .poly) {
+    scale: 0.93;
+  }
+  body:not(.still) .logicgrid .pressed {
+    box-shadow: inset 0 0 0 3px #ad6925;
+  }
+  body:not(.still) .dock .pressed {
+    filter: brightness(1.1);
+    box-shadow:
+      inset 0 2px #fff1b6,
+      0 4px 6px #221705a0;
+  }
+}
+
+.squareBurst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9;
+  border: 1px solid #fff4c1;
+  box-shadow:
+    inset 0 0 8px #ffcf5c,
+    0 0 5px #ffd765;
 }

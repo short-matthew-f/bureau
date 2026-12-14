@@ -1,10 +1,16 @@
-# Bureau of Lost & Found · 3.0
+# Bureau of Lost & Found · 3.1
 
 [Open the Bureau](https://short-matthew-f.github.io/bureau/)
 
 The deputy commissioner has approved ten new procedures for finding things. The procedure for finding the deputy commissioner is still in committee.
 
 Each department has 120 campaign cases. You can return to any unlocked case from the gold level tab. A replay can improve your stars and your personal best. Only the first win pays the office. One star is enough to advance.
+
+## Motion and sound in 3.1
+
+Stamp ten returns and listen for the heavier tenth impression. Try sending a Porter with an express label in Baggage Claim level 6. Watch the destination, the line that clears and the bags that settle in the gaps. In Municipal Logistics, a newly connected branch lights up from the junction out. In the Exchange, a long wooden crate takes a little longer to stop.
+
+Motion and sound have separate switches in Settings. The device’s reduced motion preference also skips animated sequences. Controls, campaign rules, move costs and rewards are unchanged.
 
 ## What to try
 

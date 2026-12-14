@@ -150,7 +150,7 @@ export function luggage(g, i) {
           (x) => gone.has(j + (x + 1) * n) && !labels[j + (x + 1) * n],
         ).length,
     )
-    g.frames.push({ b: [...b], gone: [...gone], tape: [...g.tape], drop })
+    g.frames.push({ b: [...b], gone: [...gone], tape: [...g.tape], drop, created: labels })
     for (const j of gone) {
       if (g.tape[j]) g.tape[j]--
       if (g.wanted === -1 || b[j] % 10 === g.wanted) g.score++
@@ -373,6 +373,7 @@ function sortWave(g, i, preview = false) {
       tape: g.tape.slice(),
       stops: [],
       origins: [],
+      blasts: [],
     }
     const partner = both && (b[i] >= 50 || b[a] >= 50) ? (b[i] >= 50 ? a : i) : -1
     for (const j of hit) {
@@ -394,6 +395,7 @@ function sortWave(g, i, preview = false) {
         frame.origins.push(j)
         kind = payload
       } else if (!kind || j === partner) continue
+      if (kind) frame.blasts.push([at, kind])
       for (const k of footprint(g, at, kind)) hit.add(k)
     }
     delete g.address
@@ -410,6 +412,8 @@ function sortWave(g, i, preview = false) {
       if (g.wanted < 0 || b[j] % 10 === g.wanted) g.score++
       removed.add(j)
     }
+    frame.created = created
+    frame.hits = [...hit]
     frame.gone = [...removed]
     frame.drop = settle(g, removed, created)
     g.frames.push(frame)

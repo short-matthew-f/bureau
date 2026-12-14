@@ -1,3 +1,5 @@
+import { animate, resist } from './motion.js'
+import { tick } from './feedback.js'
 import { forecast } from './sorting.js'
 import { travel } from './crates.js'
 import { fits, shapes, lines, slide } from './puzzles.js'
@@ -27,7 +29,10 @@ export function bindGestures(main, get, move, action) {
     clearForecast()
     main.querySelectorAll('[data-arrival]').forEach((el) => delete el.dataset.arrival)
     main.querySelectorAll('.complete').forEach((el) => el.classList.remove('complete'))
-    if (p.node) p.node.style.translate = ''
+    if (p.node) {
+      p.node.style.translate = ''
+      p.node.classList.remove('pressed')
+    }
     main
       .querySelectorAll('.preview,.dragging,.canceled')
       .forEach((el) => el.classList.remove('preview', 'dragging', 'canceled'))
@@ -75,6 +80,7 @@ export function bindGestures(main, get, move, action) {
       drag: false,
       slot: Number(node?.dataset.pack),
     })
+    node?.classList.add('pressed')
     if (id === 7) {
       p.index = Number(node.dataset.crate)
       p.bounds = travel(g.boxes, p.index)
@@ -106,8 +112,8 @@ export function bindGestures(main, get, move, action) {
     if (id === 1) update(e)
   })
   const clearForecast = () =>
-    main.querySelectorAll('.wave,.ticket').forEach((el) => {
-      el.classList.remove('wave', 'ticket')
+    main.querySelectorAll('.wave,.labelPreview').forEach((el) => {
+      el.classList.remove('wave', 'labelPreview')
       delete el.dataset.ticket
     })
   function markForecast(p, target) {
@@ -121,7 +127,7 @@ export function bindGestures(main, get, move, action) {
     for (const i of f.hit) cells[i].classList.add('wave')
     for (const i of f.stops) cells[i].classList.add('preview')
     for (const [i, v] of Object.entries(f.created)) {
-      cells[i].classList.add('ticket')
+      cells[i].classList.add('labelPreview')
       cells[i].dataset.ticket = ['', '↔', '↕', '✦', '✹', 'P'][Math.floor(v / 10)]
     }
   }
@@ -149,7 +155,7 @@ export function bindGestures(main, get, move, action) {
         }
         if (g.locks?.[p.cell]) return
         if (g.locks) markForecast(p, adj(p.cell, n)[p.dir])
-        node.style.translate = vert
+        node.style.translate = p.offset = vert
           ? '0 ' + clamp(dy, -step, step) + 'px'
           : clamp(dx, -step, step) + 'px 0'
         node.classList.add('dragging')
@@ -195,6 +201,7 @@ export function bindGestures(main, get, move, action) {
         const shift = clamp((p.vertical ? dy : dx) / step, ...p.bounds)
         node.classList.add('dragging')
         node.style.translate = p.vertical ? '0 ' + shift * step + 'px' : shift * step + 'px 0'
+        p.shift = shift
         p.delta = Math.round(shift)
       }
       if (g.id === 6) {
@@ -242,6 +249,7 @@ export function bindGestures(main, get, move, action) {
         if (p.last === dest || p.preview.end || p.preview.replay !== g.replay) return
         p.last = dest
         const line = p.preview[g.replay ? 'echo' : 'path']
+        const prev = line.length
         let cur = line.at(-1) ?? g.first
         for (let j = 0; j < n && cur !== dest; j++) {
           const a = (dest % n) - (cur % n),
@@ -255,6 +263,7 @@ export function bindGestures(main, get, move, action) {
           if (p.preview.end || p.preview.replay !== g.replay) break
         }
         find('#surface').innerHTML = clocksBoard(p.preview)
+        if (line.length !== prev) tick()
       }
     }
   }
@@ -281,7 +290,8 @@ export function bindGestures(main, get, move, action) {
           return move('send', cell, p.target)
         }
         const to = adj(cell, g.n)[p.dir]
-        if (to >= 0) move('swap', cell, to)
+        if (to >= 0) move('swap', cell, to, p.offset)
+        else resist(node, p.dir % 2 === 0)
         break
       }
       case 1:
@@ -314,9 +324,19 @@ export function bindGestures(main, get, move, action) {
             minus = p.vertical ? e.clientY < b.y + b.height / 2 : e.clientX < b.x + b.width / 2
           p.delta = minus ? p.bounds[0] || p.bounds[1] : p.bounds[1] || p.bounds[0]
         }
-        if (p.delta) move(p.drag ? 'drag' : 'crate', p.index, p.delta)
-        else
-          node.animate([{ translate: '-2px 0' }, { translate: '2px 0' }, { translate: '0' }], 110)
+        if (p.delta) move(p.drag ? 'drag' : 'crate', p.index, p.delta, p.shift)
+        else if (p.shift)
+          animate(
+            node,
+            [
+              {
+                translate: p.vertical ? '0 ' + p.shift * p.step + 'px' : p.shift * p.step + 'px 0',
+              },
+              { translate: '0 0' },
+            ],
+            98,
+          )
+        else resist(node, p.vertical)
         break
       }
       case 8:
