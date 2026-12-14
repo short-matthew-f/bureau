@@ -1,3 +1,5 @@
+import * as paperwork from './paperwork.js'
+import * as exhibits from './exhibits.js'
 import * as c from './precedents.js'
 import { priority, panel } from './casebook.js'
 export { priority }
@@ -38,8 +40,8 @@ function figures(s, o, prefix = '') {
   const r = m.rates(s, o)
   return `<div class="figures">${[
     ['package-check', 'Returned', amount(prefix + 'done', fmt(Math.floor(o.done)))],
-    ['gauge', 'Return rate', fmt(r.speed, 2) + '/s'],
-    ['coins', 'Income', '$' + fmt(r.money, 2) + '/s'],
+    ['gauge', 'Return rate', paperwork.rate(r.speed)],
+    ['coins', 'Income', '$' + paperwork.rate(r.money)],
   ]
     .map(
       ([ico, title, val]) =>
@@ -48,17 +50,31 @@ function figures(s, o, prefix = '') {
     .join('')}</div>`
 }
 function operations(s, o, p = '') {
+  const key = p ? 'job' : 'desk',
+    r = m.rates(s, o)
   return `<section class="ops"><div class="sectiontop"><h2>Operations</h2>
- <div class="row opslinks">${btn('plan-' + (p ? 'job' : 'desk'), icon('layers', 16) + 'Bulk', 'policy')}${btn('policy-' + (p ? 'job' : 'desk'), icon('workflow', 16) + m.policies[o.policy] + icon('chevron-right', 15), 'policy')}</div></div>
+ <div class="row opslinks">${btn('compare-' + r.tight + '-' + key, 'Compare', 'policy')}${btn('plan-' + (p ? 'job' : 'desk'), icon('layers', 16) + 'Bulk', 'policy')}${btn('policy-' + (p ? 'job' : 'desk'), icon('workflow', 16) + m.policies[o.policy] + icon('chevron-right', 15), 'policy')}</div></div>
  <div class="paper stationlist">${m.stations
    .map(([name, ico, desc], i) => {
-     const q = m.quote(s, o, i),
-       r = m.rates(s, o)
+     const q = m.quote(s, o, i)
+     const tight = !p && Math.abs(r.capacities[i] - r.speed) < 1e-7
      const label = p
        ? desc
-       : (r.tight === i ? 'Full · ' : '') + fmt(r.capacities[i] * 60, 1) + '/min capacity'
-     return `<div class="station">${badge(ico, i)}<div class="details"><h3>${name}<small>Lv. ${o.l[i]}</small></h3><p class="${!p && r.tight === i ? 'constraint' : ''}">${label}</p>${p ? '' : bar(r.speed, r.capacities[i])}</div>
- ${btn('upgrade-' + i + '-' + (p ? 'job' : 'desk'), '<span>' + icon('arrow-up', 15) + money(q.cost) + '</span><small>' + (q.more < 0 ? '' : '+') + fmt(q.more, 2) + '/s</small>', 'upgrade', `data-cost="${q.cost}" data-type="${p}" aria-label="Upgrade ${name} for ${money(q.cost)}" ${q.cost > o.cash ? 'disabled' : ''}`)}</div>`
+       : (tight ? 'Limits returns · ' : 'Capacity · ') + paperwork.rate(r.capacities[i])
+     const change = paperwork.change(q.more, s, key, i)
+     const peek =
+       badge(ico, i) +
+       '<span class="details"><span class="stationName">' +
+       name +
+       ' <small>Lv. ' +
+       o.l[i] +
+       '</small></span><span class="stationHint">' +
+       label +
+       '</span>' +
+       (p ? '' : bar(r.speed, r.capacities[i])) +
+       '</span>'
+     return `<div class="station ${tight ? 'limiting' : ''}">${btn('compare-' + i + '-' + key, peek, 'inspect', 'aria-label="Compare ' + name + ' · ' + label + '"')}
+ ${btn('upgrade-' + i + '-' + key, '<span>' + icon('arrow-up', 15) + money(q.cost) + '</span><small>' + change + '</small>', 'upgrade ' + (q.more < 0 ? 'loss' : q.more < 1e-9 ? 'reserve' : ''), `data-cost="${q.cost}" data-type="${p}" aria-label="Upgrade ${name} for ${money(q.cost)} · ${change}" ${q.cost > o.cash ? 'disabled' : ''}`)}</div>`
    })
    .join('')}</div></section>`
 }
@@ -75,15 +91,18 @@ function feature(s) {
 export function desk(s) {
   const o = s.desk,
     goal = m.goal(s)
-  return `<div class="desk">
- <section class="hero paper"><div class="deskart"><img src="art/post${s.post}.webp" alt="The clerk at the counter of the ${m.posts[s.post][0]}">${btn('stamp', icon('stamp', 20) + 'Stamp <span id="stampValue">+' + fmt(m.stampValue(s)) + '</span>', 'stampbtn')}</div>${figures(s, o)}</section>
+  const short = m.posts[s.post][0].split(' ')[0]
+  return `<button class="summaryStrip" data-a="top" aria-label="Return to the top of the desk" hidden>
+  <span>${short}</span><b id="stripCash">${money(o.cash)}</b><span>${paperwork.rate(m.rates(s).speed)}</span><span id="stripGoal">${paperwork.percent(s)}</span>${icon('arrow-up', 15)}</button>
+  <div class="desk posting ${s.post > 1 ? 'senior' : ''}">
+ <div class="daybook"><section class="hero paper"><div class="deskart"><img src="art/post${s.post}.webp" alt="The clerk at the counter of the ${m.posts[s.post][0]}">${exhibits.counter(s)}${btn('stamp', icon('stamp', 20) + 'Stamp <span id="stampValue">+' + fmt(m.stampValue(s)) + '</span>', 'stampbtn')}</div>${figures(s, o)}</section>
  <aside class="priority paper">
  <div id="priority">${priorityCard(s)}</div>
  <div class="promotion">
  ${btn('career', icon('award', 16) + (s.post < 7 ? m.posts[s.post + 1][1] : 'Final report') + icon('chevron-right', 14), 'link', 'aria-label="About promotions"')}
  ${bar(o.done, goal, 'careerbar')}<b>${amount('toward', fmt(Math.floor(o.done)))} / ${fmt(goal)}</b></div>
  ${s.post ? `<div class="promotion servicebar"><span>${c.subjects[s.post]}</span>${bar(s.book.progress, m.target(s), 'servicebar')}<b>${amount('towardService', fmt(Math.floor(s.book.progress)))} / ${fmt(m.target(s))}</b></div>` : ''}
- </aside>
+ <div id="pending">${paperwork.readyLine(s, priority(s)[2])}</div></aside></div>
  ${operations(s, o)}
  ${panel(s)}
  </div>
@@ -91,10 +110,23 @@ export function desk(s) {
  <aside class="directive">${icon('stamp')} <b>Posting rule</b> ${s.post === 5 && s.service.patents[5] ? 'Sunlight accord · 75% speed bonus at all levels.' : m.directives[s.post]}</aside>
  <footer>${icon('paperclip', 17)} <b>Office memo</b> ${m.posts[s.post][3]}</footer>`
 }
+function specialty(s, i) {
+  const [name, bonus] = m.specialties[i],
+    next = m.milestones.find((n) => n > s.wins[i])
+  return (
+    '<span class="deptBonus">' +
+    name +
+    ' · ' +
+    (next
+      ? '+' + fmt(bonus * 100) + '% at ' + next + ' wins'
+      : '+' + fmt(m.specialty(s, i) * 100) + '% earned') +
+    '</span>'
+  )
+}
 export function departments(s) {
   return `<div class="sectiontop"><h2>Case directory</h2><small>${m.totalWins(s)} solved</small></div>
- <div class="directory">${games.map(([title, , cat], i) => `<button class="paper gamecard" data-a="game-${i}"><span class="deptart" style="background-image:url(art/cases/s${i}.webp)"></span><span class="deptname"><small>${cat}</small><b>${title}</b></span><span class="deptstatus">${s.games[i] ? 'Resume' : 'Level'} ${pad(s.wins[i] + 1)} ${s.wins[i] ? ' · ★ ' + s.stars[i].reduce((a, b) => a + b, 0) : ''}</span>${icon(s.games[i] ? 'circle-play' : 'chevron-right')}</button>`).join('')}</div>
- <p class="aside">Each win adds 0.5% to office speed for good. All cases pay your current office and any active contract. Unfinished cases stay here.</p>
+ <div class="directory">${games.map(([title, , cat], i) => `<button class="paper gamecard" data-a="game-${i}"><span class="deptart" style="background-image:url(art/cases/s${i}.webp)"></span><span class="deptname"><small>${cat}</small><b>${title}</b>${specialty(s, i)}</span><span class="deptstatus">${s.games[i] ? 'Resume' : 'Level'} ${pad(s.wins[i] + 1)} ${s.wins[i] ? ' · ★ ' + s.stars[i].reduce((a, b) => a + b, 0) : ''}</span>${icon(s.games[i] ? 'circle-play' : 'chevron-right')}</button>`).join('')}</div>
+ <p class="aside">Each first win adds 0.5% to office speed for good. All cases pay your current office and any active contract. Unfinished cases stay here.</p>
  <details class="mastery paper"><summary>Department mastery</summary><p>Earn a permanent bonus at 5, 25 and 100 wins in each game.</p>${games.map(([name], i) => `<div class="spread"><strong>${name} · ${s.wins[i]}</strong><span>${m.specialties[i][0]} · ${fmt(m.specialty(s, i) * 100)}% earned</span></div>`).join('')}</details>`
 }
 export function contracts(s) {
@@ -126,7 +158,7 @@ export function researchView(s) {
     .map(
       (
         perm,
-      ) => `<section><h2>${perm ? 'Permanent benefits' : 'Career research'}</h2><p>${perm ? 'Spend merit from contracts or retirement.' : 'Keep until retirement. Paid from office funds.'}</p>
+      ) => `<section class="${perm ? 'lasting' : 'local'}"><h2>${icon(perm ? 'medal' : 'flask-conical', 18)} ${perm ? 'Permanent benefits' : 'Career research'}</h2><p>${perm ? 'Spend merit from contracts or retirement.' : 'Keep until retirement. Paid from office funds.'}</p>
  <div class="paper stationlist">${(perm ? m.perks : m.projects)
    .map(([name, ico, desc], i) => {
      const price = m.researchCost(s, i, perm),
@@ -137,7 +169,7 @@ export function researchView(s) {
    .join('')}</div></section>`,
     )
     .join('')}</div>
- <div class="booklinks">${btn('commission', icon('award') + 'Commissions · ' + s.service.patents.filter(Boolean).length + '/7', 'sub')}${s.seals ? btn('office-future', 'Missing Tomorrows', 'sub') : ''}</div>
+ <div class="booklinks">${btn('exhibits-' + s.post, icon('archive', 17) + 'Recovered objects · ' + exhibits.count(s) + '/8', 'sub')}${btn('commission', icon('award') + 'Commissions · ' + s.service.patents.filter(Boolean).length + '/7', 'sub')}</div>${s.seals ? btn('office-future', 'Missing Tomorrows' + go, 'sub wide') : ''}
  <section class="paper pension"><div><h2>Voluntary retirement</h2><p>${m.award(s) ? 'Retire for ' + m.award(s) + ' merit.' : s.post ? 'Complete 600 Regional returns.' : 'Available after your first promotion.'} ${m.choices(s).length ? 'Choose a permanent commission. ' : ''}Careers completed · ${s.careers}</p></div>
  ${btn('retire', 'Review retirement' + go, 'primary', m.award(s) ? '' : 'disabled')}</section>
  <p class="aside"><b>Universal seals · ${s.seals} of 3</b> &nbsp; Retire after completing the Universal Bureau to earn a seal. Each adds 25% office speed. ${s.book.challenge ? 'Challenge · late quotas ×' + m.workload(s.seals) + '. Double final merit.' : 'Standard quotas. Choose a harder charter at retirement.'}</p>`

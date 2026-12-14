@@ -1,4 +1,5 @@
-import { animate, element, flecks, moving, punch, resist, transient } from './motion.js'
+import { shiftNumber } from './paperwork.js'
+import { animate, element, flecks, moving, punch, resist, transient, timeline } from './motion.js'
 import { service } from './lessons.js'
 import { network } from './puzzles.js'
 import { gateOpen } from './routes.js'
@@ -504,4 +505,69 @@ export function afterMove(g, old, act, x, y, drag, fx, tiles, sound) {
   }
   if (g.score > old.score || (g.id === 3 && network(g).size > network(old).size))
     punch($('.objective b'), 1.18)
+}
+
+export function shift(modal, sound) {
+  const report = modal.querySelector('.shiftReport')
+  if (!report || !moving()) return
+  const nums = [...report.querySelectorAll('[data-total]')]
+  const bars = [...report.querySelectorAll('[data-from]')]
+  const stamp = report.querySelector('.inkMark')
+  const update = (t) => {
+    const progress = 1 - (1 - Math.min(1, t * 1.3)) ** 3
+    nums.forEach((el, i) => (el.textContent = shiftNumber(progress * Number(el.dataset.total), i)))
+    bars.forEach((el) => {
+      const { from, to } = el.dataset
+      el.style.width = (+from + (to - from) * progress) * 100 + '%'
+    })
+  }
+  update(0)
+  const impact = animate(
+    stamp,
+    [
+      { opacity: 0, transform: 'rotate(-14deg) scale(2)' },
+      { opacity: 1, transform: 'rotate(-7deg) scale(.9)', offset: 0.55 },
+      { transform: 'rotate(-5deg) scale(1.06)', offset: 0.8 },
+      {},
+    ],
+    380,
+    820,
+  )
+  let skip = false
+  function finish() {
+    skip = true
+    impact?.cancel()
+    update(1)
+    report.removeEventListener('click', finish)
+  }
+  report.addEventListener('click', finish)
+  let hit = false
+  timeline(1220, (t) => {
+    if (!modal.open || !report.isConnected || skip) return
+    update(t)
+    if (stamp && t > 0.83 && !hit) {
+      hit = true
+      sound.knock('ink')
+      sound.chime(784, 70)
+    }
+  }).then(finish)
+}
+export function discovery({ knock, chime }) {
+  knock('paper')
+  chime(659, 60)
+  chime(988, 190)
+  punch($('.counter .relic'), 2)
+}
+export function retirement({ knock, chime }) {
+  knock('wood', 120)
+  chime(1318, 465)
+  animate(
+    $('.figures'),
+    [
+      { transform: 'translateY(20%)', opacity: 0.65 },
+      { transform: 'translateY(-3%)', offset: 0.72 },
+      {},
+    ],
+    540,
+  )
 }

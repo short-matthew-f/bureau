@@ -1,3 +1,5 @@
+import * as paperwork from './paperwork.js'
+import * as exhibits from './exhibits.js'
 import * as d from './service.js'
 import { restore as restoreService } from './service.js'
 import * as extra from './service-desk.js'
@@ -61,6 +63,8 @@ function signature() {
     ...b.files.map((_, i) => c.known(b, i)),
     m.rates(s).automated,
     m.ready(s),
+    m.fulfilled(s),
+    m.pending(s),
     m.award(s),
     m.choices(s)[0],
     d.teams(s),
@@ -209,6 +213,7 @@ function save() {
   }
 }
 function dialog(title, body, tag = 'Bureau notice') {
+  modal.classList.remove('reviewSheet')
   modal.innerHTML = `<div class="spread"><small>${tag}</small>${btn('close', icon('x'), 'link', 'aria-label="Close"')}</div><h2 id="modal-title">${title}</h2>${body}`
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
@@ -234,14 +239,25 @@ function settings() {
     'Personnel file',
   )
 }
+function deskScroll() {
+  const strip = $('.summaryStrip')
+  if (strip) strip.hidden = window.scrollY < Math.max(120, $('.heading').offsetHeight + 45)
+}
+window.addEventListener('scroll', deskScroll, { passive: true })
 function render() {
   document.body.classList.toggle('inCase', current >= 0)
   document.body.classList.toggle('still', !s.motion)
   const focus = document.activeElement?.dataset.a
   const nav = $('nav')
+  const alerts = paperwork.indicators(s)
   nav.innerHTML = view.tabs
     .map(([id, label, ico]) =>
-      btn('tab-' + id, icon(ico, 19) + label, '', id === tab ? 'aria-current="page"' : ''),
+      btn(
+        'tab-' + id,
+        icon(ico, 19) + label,
+        alerts[id] && id !== tab ? 'attention' : '',
+        id === tab ? 'aria-current="page"' : alerts[id] ? 'aria-label="' + label + ' · ready"' : '',
+      ),
     )
     .join('')
   $('#tools').innerHTML = view.toolbar(s)
@@ -255,6 +271,7 @@ function render() {
     current >= 0
       ? playView(active(), undo.length, s.postal, running, !!practice)
       : view.heading(s, tab) + content[tab](s)
+  deskScroll()
   deskKey = signature()
   priorityKey = view.priority(s)[2]
   if (focus && !modal.open)
@@ -315,9 +332,14 @@ function live() {
           ? time(Math.ceil(d.eta(s)))
           : 'Paused',
     )
-  if (modal.open) extra.live(s, modal, dialog)
+  if (modal.open) {
+    extra.live(s, modal, dialog)
+    paperwork.liveCompare(s)
+  }
   set('stampValue', '+' + fmt(m.stampValue(s)))
   set('cash', money(o.cash))
+  set('stripCash', money(o.cash))
+  set('stripGoal', paperwork.percent(s))
   set('done', fmt(Math.floor(o.done)))
   set('toward', fmt(Math.floor(o.done)))
   fill('careerbar', o.done / m.goal(s))
@@ -337,6 +359,7 @@ function live() {
     const next = view.priority(s)[2]
     if (next !== priorityKey) {
       $('#priority').innerHTML = view.priorityCard(s)
+      $('#pending').innerHTML = paperwork.readyLine(s, next)
       priorityKey = next
     }
     set('towardService', fmt(Math.floor(s.book.progress)))
@@ -587,22 +610,12 @@ function reviewRetirement(selected) {
     pay = m.award(s)
   const next = [0.25, 0.75].map((v) => m.goal(s) * v).find((v) => v > s.desk.done)
   const seal = Math.min(3, s.seals + Number(won))
-  const benefit = c.benefits.find((t, i) => !s.book.benefits[i] && t[1] <= pay + s.medals)
-  const start = s.book.benefits[2] ? 'Regional' : 'Municipal'
+
   dialog(
     won ? c.endings[c.verdict(s)] : 'Voluntary retirement',
     (won ? '<p class="filenote">' + c.outcome(s) + '</p>' : '') +
-      '<p>Receive <b>' +
-      pay +
-      ' merit</b>. Start at ' +
-      start +
-      ' with ' +
-      (s.medals + pay) +
-      ' merit.' +
-      (benefit ? ' Enough for ' + benefit[0] + '.' : '') +
-      '</p>' +
+      paperwork.retirement(s, commission) +
       extra.commission(s, commission) +
-      (s.seals ? '<p>Keep the press, stock, laws and staff exchange.</p>' : '') +
       (won && s.seals < 3 ? '<p>New seal · +25% permanent office speed.</p>' : '') +
       (!won && next
         ? '<p>One more merit at ' +
@@ -616,7 +629,7 @@ function reviewRetirement(selected) {
           (40 + 20 * s.seals) * (s.book.challenge ? 2 : 1) +
           ' merit.</p>'
         : '') +
-      '<p>Reset local funds, equipment, studies and career research. Keep your discoveries, permanent abilities, departments, mastery, contracts and Lost Time.</p>' +
+      '<div class="carry"><p><b>Restart</b> Funds, stations, studies and career research with earned bonuses.</p><p><b>Keep</b> Discoveries, benefits, departments, contracts, Lost Time and the press.</p></div>' +
       (s.post === 7 && s.book.rank < 3
         ? btn('file-lesson', 'Decide the remaining claims · ' + s.book.rank + '/3', 'sub wide')
         : '') +
@@ -630,19 +643,38 @@ function reviewRetirement(selected) {
           )
         : '') +
       btn('close', 'Keep this posting', 'sub wide'),
-    'Service record',
+    'Service record · Career ' + (s.careers + 1),
   )
+  modal.classList.add('reviewSheet')
 }
 function action(code) {
   if (busy) return
   const [a, v, w] = code.split('-'),
     i = Number(v)
   m.tick(s)
+  if (
+    modal.open &&
+    modal.querySelector('.shiftReport') &&
+    a !== 'close' &&
+    a !== 'tab' &&
+    tab !== 'desk'
+  )
+    navigate('desk')
   if (a === 'g') {
     gameAction(v, Number(w), Number(code.split('-')[3]))
     return
   }
   if (!['sound', 'toggle', 'stamp', 'upgrade', 'study', 'fund', 'advance'].includes(a)) chime(365)
+  if (a === 'compare') {
+    const position = modal.open ? modal.scrollTop : 0
+    paperwork.compare(s, w, i, dialog)
+    modal.scrollTop = position
+    return
+  }
+  if (a === 'exhibits') {
+    exhibits.collection(s, i, dialog)
+    return
+  }
   if (a === 'office') {
     const position = modal.scrollTop
     extra.handle(s, code, dialog, toast)
@@ -673,6 +705,7 @@ function action(code) {
   }
   if (a === 'file') {
     const position = modal.scrollTop
+    const hadItem = exhibits.found(s, s.post)
     const dismiss = fileAction(s, code, dialog, toast)
     if (v === 'pick' || v === 'auto') modal.scrollTop = position
     if (v === 'pick' && modal.querySelector('.answer.correct'))
@@ -684,10 +717,20 @@ function action(code) {
       )
     )
       render()
-    if (v === 'certify') chime(740, 90)
+    if (v === 'certify') {
+      chime(740, 90)
+      if (!hadItem && exhibits.found(s, s.post)) {
+        modal.insertAdjacentHTML(
+          'beforeend',
+          btn('exhibits-' + s.post, exhibits.filed(s) + go, 'sub wide'),
+        )
+        feel.discovery(sound)
+      }
+    }
     save()
     return
   }
+  if (a === 'top') window.scrollTo(0, 0)
   if (a === 'tab') navigate(v)
   if (a === 'game') navigate('departments', i)
   if (a === 'close') modal.close()
@@ -886,11 +929,13 @@ function action(code) {
     navigate('departments')
     toast('Partial payment filed.')
   }
-  if (a === 'upgrade') {
+  if (a === 'upgrade' || a === 'buy') {
     const o = w === 'job' ? s.job : s.desk
+    if (a === 'upgrade' && m.quote(s, o, i).more < 0) return paperwork.compare(s, w, i, dialog)
     if (m.upgrade(s, o, i)) {
+      if (modal.open) modal.close()
       render()
-      feel.purchase('[data-a="' + code + '"]', sound)
+      feel.purchase('[data-a="' + code.replace('buy-', 'upgrade-') + '"]', sound)
       toast(m.stations[i][0] + ' upgraded to level ' + o.l[i])
     }
   }
@@ -905,7 +950,7 @@ function action(code) {
               r = m.rates({ ...s, [v]: draft }, draft)
             return btn(
               'set-' + k + '-' + v,
-              `<span>${p} <small>${fmt(r.speed, 2)} returns/sec · $${fmt(r.money, 2)}/sec</small></span>${o.policy === k ? icon('check') : ''}`,
+              `<span>${p} <small>${paperwork.rate(r.speed)} · $${paperwork.rate(r.money)}<br>${paperwork.forecastLine(s, v, { policy: k })}</small></span>${o.policy === k ? icon('check') : ''}`,
               'wide sub spread',
             )
           })
@@ -922,7 +967,7 @@ function action(code) {
           .map(({ levels, cost, rate }, k) =>
             btn(
               'fund-' + k + '-' + v,
-              `<span>${k ? 'Full' : 'Half'} budget · ${money(cost)} <small>${levels.map((n, j) => m.stations[j][0] + ' ' + n).join(' · ')}<br>${fmt(rate, 2)} returns/sec</small></span>${go}`,
+              `<span>${k ? 'Full' : 'Half'} budget · ${money(cost)} <small>${levels.map((n, j) => m.stations[j][0] + ' ' + n).join(' · ')}<br>${paperwork.rate(rate)} · ${paperwork.forecastLine(s, v, { l: levels })}</small></span>${go}`,
               'sub wide spread',
               cost < 1 ? 'disabled' : '',
             ),
@@ -1026,6 +1071,7 @@ function action(code) {
     if (['ok', 'hard'].includes(v) && m.retire(s, v === 'hard', commission)) {
       navigate('desk')
       feel.promotion(sound)
+      feel.retirement(sound)
       toast('A new career begins.')
     } else reviewRetirement()
   }
@@ -1121,16 +1167,10 @@ function wake() {
   if (t.elapsed >= 60 && !modal.open && current < 0) {
     dialog(
       'While you were away',
-      `<p>Your staff worked for ${time(t.dt)}${t.elapsed > t.dt ? ' (offline limit)' : ''}.</p><div class="receipt">+${fmt(t.n)} returns<br>+${money(t.pay)} in fees<br>+${time(t.gained)} lost time${t.ink >= 1 ? '<br>+' + fmt(t.ink) + ' postmarks' : ''}</div>
-  ${s.seals ? '<p>Missing Tomorrows · +' + fmt(s.service.future.stock[2] - oldDays, 2) + ' tomorrows' + (d.publishable(s) ? ' · ready to publish' : '') + '</p>' : ''}
-  ${s.post && !m.ready(s) && d.teams(s) ? '<p>Field teams ready · ' + d.teams(s) + '/3</p>' : ''}
-  ${t.finished.map((i) => '<p><b>' + c.studies[i].name + '</b> proved · ' + (s.book.order === i ? 'in force' : 'filed') + '</p>').join('')}
-  ${t.bypass >= 1 ? '<p>' + fmt(Math.floor(t.bypass)) + ' items skipped Claims.</p>' : ''}
-  ${t.packed >= 1 ? '<p>' + fmt(Math.floor(t.packed)) + ' parcels saved.</p>' : ''}
-  ${s.post ? '<p>' + c.subjects[s.post] + ' · +' + fmt(Math.floor(t.service)) + '</p>' : ''}
-  <p>${m.ready(s) ? c.outcome(s) : s.job ? 'Your contract office worked the same hours.' : 'All earnings have been filed.'}</p>${btn('close', 'Continue' + go, 'primary wide')}`,
-      'Shift report',
+      paperwork.shiftReport(s, t, oldDays, view.priority(s)),
+      'Shift report · ' + m.posts[s.post][0],
     )
+    feel.shift(modal, sound)
   }
 }
 $('#file').onchange = async (e) => {
@@ -1254,8 +1294,16 @@ const applyUpdate = watchUpdates(
 )
 setInterval(() => {
   if (!document.hidden && !busy) {
-    m.tick(s)
+    const tick = m.tick(s)
     live()
+    if (tick.finished.length && current < 0) {
+      feel.discovery(sound)
+      toast(
+        tick.finished.map((i) => c.studies[i].name).join(' & ') +
+          ' proved.' +
+          (exhibits.found(s, 0) ? ' Glove filed.' : ''),
+      )
+    }
     applyUpdate()
   }
 }, 500)

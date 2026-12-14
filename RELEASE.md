@@ -1,4 +1,4 @@
-# Bureau of Lost & Found · 5.0
+# Bureau of Lost & Found · 5.1
 
 [Open the Bureau](https://short-matthew-f.github.io/bureau/)
 
@@ -8,7 +8,13 @@ The same left glove has requested a monthly rail pass. The Bureau has opened an 
 
 Tap or hold **Stamp** to help clear the first stack, or leave it to the clerks. At twelve returns, compare hiring a clerk with studying matching labels. Neither choice locks out the other. A study borrows clerks and file space. **Study & apply** puts the result to work even while you are away. **Study & hold** leaves it in the cabinet for your approval.
 
-Look for **Full** under Operations. The slowest station sets the pace. An upgrade marked **Reserve** adds capacity without immediately raising the rate. Matching tags let pairs skip Claims. Shared parcels let two items ride in one space. You can switch rulings for free in **Standing orders**.
+Look for **Limits returns** under Operations. The slowest station sets the pace. Tap **Compare** or a station name to check the effect on both quotas, see how much time you could save and review the cost. Rates are per minute. **Capacity only** gives that station room to grow while another station sets the pace. Tap a price to buy directly. If the upgrade would slow the office, the comparison opens first.
+
+While scrolling, the top strip shows the posting, funds, rate and progress on the less complete quota. Tap it to jump back. The desk shows a priority and shortcuts for work that’s ready. After a minute away, the shift report includes a shortcut to the next decision. Tap the report to finish the animation or turn motion off in Settings.
+
+Tap the object on the counter to open **Recovered objects**. Both investigations earn the first keepsake. The three lessons in each later posting earn its keepsake. The collection uses permanent findings, including discoveries made before this update.
+
+Matching tags let pairs skip Claims. Shared parcels let two items ride in one space. You can switch rulings for free in **Standing orders**.
 
 ## Your next posting
 
@@ -32,6 +38,10 @@ From National onward a visiting team offers help one third of the way through th
 Look under **Standing orders** after your first promotion. A team arrives two minutes into each new posting. Later teams take 10 to 40 minutes depending on the office. Three can wait while you are away. The yellow number on each row shows how much room it takes. Select any combination that fits. Watch the highlighted rule and the forecast, then dispatch once.
 
 Early in a posting, adding speed or space for future teams can pay off. Near the end, look at which quota is holding you back. At the Last hearing, for example, calling both witnesses helps returns. Hearing just one helps service. The percentages apply to the full targets. Teams stop at the quota and earn no fees. Promotions replace the team roster and its local bonuses.
+
+## Compare careers
+
+**Research → Review retirement** compares your desk with the opening desk of your next career. Changing the commission updates the preview. Tap the estimate for its assumptions. It models regaining your current share of both quotas on Standard, with immediate promotions, known training, merit invested in Institutional memory and purchases every three hours. Your check-ins, contracts, field assignments and games can change that time. The estimate makes no purchases on your actual save.
 
 ## Retirement commissions
 

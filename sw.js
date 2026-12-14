@@ -1,4 +1,4 @@
-const release = '5.0.0'
+const release = '5.1.0'
 const version = 'bureau-v' + release
 const paths = [
   './',
@@ -24,6 +24,8 @@ const paths = [
   'sim.js',
   'service.js',
   'service-desk.js',
+  'paperwork.js',
+  'exhibits.js',
   'rail.js',
   'precedents.js',
   'casebook.js',

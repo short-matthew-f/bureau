@@ -1,3 +1,5 @@
+import { compare, duration } from './paperwork.js'
+import { count } from './exhibits.js'
 import * as extra from './service-desk.js'
 import * as c from './precedents.js'
 import * as m from './sim.js'
@@ -23,7 +25,7 @@ const outstanding = (s) =>
   [0, 1]
     .filter((i) => c.running(s.book, i))
     .sort((i, j) => c.remaining(s, i) - c.remaining(s, j))[0]
-const clock = (s) => time(Math.ceil(m.eta(s)))
+const clock = (s) => duration(m.eta(s))
 export function checkpoint(s) {
   if (m.ready(s)) return 'Quota met'
   if (m.eta(s) < 7 * 86400) return clock(s) + ' to quota'
@@ -80,6 +82,13 @@ export function priority(s) {
       'Compare plans',
     ]
   }
+  if (p && b.progress < m.target(s) && s.desk.done >= m.goal(s) && b.mode === 0)
+    return [
+      c.subjects[p] + ' outstanding',
+      'Returns are complete. A different order can finish the service quota sooner.',
+      'file-orders',
+      'Compare orders',
+    ]
   if (p && b.rank < 3)
     return [
       c.names[p],
@@ -155,47 +164,6 @@ export function panel(s) {
  ${line('cabinet', 'book-open', active === undefined ? 'Evidence · ' + Math.round(c.pairs(s) * 100) + '% paired' : 'Studying ' + c.studies[active].name, orderName(b))}
  ${p && b.rank < 3 ? line('lesson', 'graduation-cap', 'File ' + pad(p + 1) + ' · ' + b.rank + '/3', c.names[p]) : line('archive', 'archive', 'Career ' + (s.careers + 1) + ' · ' + b.best.reduce((a, n) => a + n, 0) + '/23', 'Archive & benefits')}
  ${extra.link(s)}</div></section>`
-}
-function compare(s) {
-  const b = s.book
-  if (b.files[0] !== null || s.desk.l[1] > 1) return cabinet(s)
-  const cost = m.quote(s, s.desk, 1).cost
-  function option(title, desc, change, button) {
-    const project = (seconds) =>
-      num(
-        m.forecast(s, seconds, (f) => {
-          f.desk.cash += cost + 125
-          change(f)
-        }).n,
-      )
-    return row(
-      title,
-      desc,
-      '<div class="forecast"><span>2 min <b>' +
-        project(120) +
-        '</b></span><span>10 min <b>' +
-        project(600) +
-        '</b></span></div>' +
-        button,
-    )
-  }
-  return [
-    'The glove is back',
-    note('The same left glove has applied for a monthly rail pass.') +
-      '<p>Compare projected returns without further purchases. You can take the other path later.</p>' +
-      option(
-        'Hire a clerk',
-        'Increase approvals now and speed up studies.',
-        (f) => m.upgrade(f, f.desk, 1),
-        pay(s, 'hire', 'Hire clerk', cost),
-      ) +
-      option(
-        'Investigate matching tags',
-        'Lend a clerk for one minute. Then paired items automatically skip Claims.',
-        (f) => c.begin(f, 0, true),
-        pay(s, 'begin-0', 'Investigate & apply', 125),
-      ),
-  ]
 }
 function cabinet(s) {
   const b = s.book
@@ -347,6 +315,7 @@ function archive(s) {
     note(
       total + ' of 23 findings · +' + 2 * total + '% permanent speed. Each finding counts once.',
     ) +
+      btn('exhibits-' + s.post, 'Recovered objects · ' + count(s) + '/8' + go, 'sub wide spread') +
       gallery +
       '<p class="fine">Branch bonus this career · +' +
       m.network(s) * 12 +
@@ -439,7 +408,6 @@ const screens = {
   orders,
   archive,
   benefits,
-  compare,
   intro: () => [
     'One glove, left',
     note(
@@ -455,6 +423,7 @@ export function handle(s, code, dialog, toast) {
     i = Number(arg),
     b = s.book
   const show = (parts) => dialog(parts[0], parts[1], parts[2] || 'Casebook · ' + m.posts[s.post][0])
+  if (name === 'compare') return compare(s, 'desk', s.book.files[0] === null ? 3 : 1, dialog)
   if (name === 'lesson') return show(lesson(s, 0))
   if (name === 'pick') {
     const before = Number(prior),
