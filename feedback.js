@@ -180,7 +180,7 @@ function forge(g, old, fx, tiles, dir, { knock, chime }) {
       { scale: '.98', offset: 0.86, easing: 'ease-out' },
       { scale: '1' },
     ],
-    192,
+    230,
     ms,
     'linear',
   )
@@ -467,7 +467,7 @@ export function afterMove(g, old, act, x, y, drag, fx, tiles, sound) {
                 { translate: '0 -2.5px', opacity: 1, offset: 0.62, easing: 'ease-in-out' },
                 { translate: '0 0', opacity: 1 },
               ],
-              204,
+              240,
               40 * i,
               'linear',
             ),

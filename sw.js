@@ -1,4 +1,4 @@
-const release = '3.1.2'
+const release = '3.1.3'
 const version = 'bureau-v' + release
 const paths = [
   './',

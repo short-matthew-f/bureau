@@ -157,8 +157,8 @@ function strike(board, f, items, ms) {
   }
 }
 
-// Chained actions are the only long sequence in the sorting room.
-// Compress later waves and end on the exact state returned by the rules.
+// Keep cascades readable. Let the player see the landed match before it
+// clears, but give control back immediately after the last landing.
 export async function sortScene(g, old, x, y, drag, { chime, knock }) {
   if (!g.frames && !g.note.startsWith('Make a line')) return
   if (!moving()) {
@@ -195,7 +195,7 @@ export async function sortScene(g, old, x, y, drag, { chime, knock }) {
     if (!moving() || !board.isConnected || j >= 10) break
     const items = board.querySelectorAll('.gem')
     await dispatch(f, items, chime)
-    const ms = Math.max(78, 134 - j * 12)
+    const ms = 134
     const big = f.gone.length >= 6
     strike(board, f, items, ms)
     if (big || f.stops?.length) knock('ink')
@@ -211,10 +211,11 @@ export async function sortScene(g, old, x, y, drag, { chime, knock }) {
     await timeline(ms - 8)
     if (!moving() || !board.isConnected) break
     board = paint(g, g.frames[j + 1])
-    const fall = Math.max(162, 225 - j * 14)
+    const fall = Math.max(260, 280 - j * 5)
     rain(board, f, fall)
     knock('wood', fall * contact + 3 * columnDelay)
-    await timeline(fall + 6 * columnDelay)
+    const pause = g.frames[j + 1] && j < 9 ? 40 : 0
+    await timeline(fall + 6 * columnDelay + pause)
   }
 }
 
