@@ -1,3 +1,4 @@
+import * as special from './assignments.js'
 import * as m from './sim.js'
 import * as c from './precedents.js'
 import * as d from './service.js'
@@ -322,6 +323,7 @@ export function shiftReport(s, t, oldDays, priority) {
     ['Lost time', t.gained],
   ]
   const lines = [
+    special.ready(s.special) ? 'Special assignment ready to file' : '',
     t.bought ? t.bought + ' station upgrades · ' + money(t.spent) : '',
     t.signed ? 'Contract accepted by delegation' : '',
     ...t.finished.map(

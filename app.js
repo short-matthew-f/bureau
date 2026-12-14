@@ -1,3 +1,4 @@
+import * as special from './assignments.js'
 import * as orders from './orders.js'
 import * as personnel from './personnel.js'
 import * as vault from './vault.js'
@@ -64,6 +65,7 @@ function signature() {
   const b = s.book
   return [
     b.order,
+    special.ready(s.special),
     s.orders.bought,
     s.orders.signed,
     ...b.files.map((_, i) => c.known(b, i)),
@@ -118,6 +120,7 @@ function validate(raw) {
   restoreService(d)
   personnel.restore(d)
   orders.restore(d)
+  special.restore(d)
   if (d.job?.id === 6 && !(typeof d.job.links === 'number' && d.job.links >= 0)) throw Error()
   d.stars ??= d.wins.map((n) => Array(Math.min(n, 120)).fill(1))
   d.postal ??= postOffice()
@@ -330,7 +333,27 @@ function navigate(dest, id = -1) {
   render()
   window.scrollTo(0, 0)
 }
+let lastSpecial = 0
 function live() {
+  if (s.at - lastSpecial >= 1000 && !modal.querySelector(':active')) {
+    lastSpecial = s.at
+    if (modal.open && $('#assignment')) {
+      const focus = document.activeElement?.dataset.a,
+        top = modal.scrollTop
+      special.show(s, 'open', dialog)
+      modal.scrollTop = top
+      if (focus) modal.querySelector('[data-a="' + focus + '"]')?.focus({ preventScroll: true })
+    }
+    if (tab === 'contracts' && $('.specialLink'))
+      $('.specialLink b').textContent = special.ready(s.special)
+        ? 'File now'
+        : s.special.active < 0
+          ? s.special.runs.filter(Boolean).length + '/5 keepsakes'
+          : fmt(
+              (100 * s.special.files[s.special.active].done) /
+                special.goal(s.special, s.special.active),
+            ) + '%'
+  }
   if (current >= 0) return
   if (deskKey !== signature()) {
     render()
@@ -699,6 +722,17 @@ function action(code) {
     return
   }
   if (!['sound', 'toggle', 'stamp', 'upgrade', 'study', 'fund', 'advance'].includes(a)) chime(365)
+  if (a === 'special') {
+    const top = modal.scrollTop
+    if (special.change(s, v, Number(w))) {
+      save()
+      render()
+      sound.knock('ink')
+    }
+    special.show(s, v, dialog)
+    if (v === 'buy' || v === 'mode') modal.scrollTop = top
+    return
+  }
   if (a === 'orders') {
     const top = modal.open ? modal.scrollTop : 0
     orders.handle(s, v, w, dialog)

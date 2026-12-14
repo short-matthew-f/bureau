@@ -1,3 +1,4 @@
+import * as special from './assignments.js'
 import * as orders from './orders.js'
 import * as personnel from './personnel.js'
 import * as service from './service.js'
@@ -112,6 +113,7 @@ export function fresh(now = Date.now()) {
     v: 1,
     personnel: personnel.file(),
     orders: orders.fresh(),
+    special: special.fresh(),
     taps: 0,
     book: c.book(),
     service: service.state(),
@@ -333,6 +335,7 @@ export function draft(s) {
   return {
     ...s,
     personnel: structuredClone(s.personnel),
+    special: structuredClone(s.special),
     orders: { ...s.orders, rules: [...s.orders.rules] },
     service: structuredClone(s.service),
     book: structuredClone(s.book),
@@ -430,6 +433,7 @@ export function tick(s, now = Date.now()) {
       : 0
   s.bank += gained
   service.shift(s, dt)
+  special.shift(s.special, dt)
   const b = s.book,
     a = s.orders,
     before = [b.bypass, b.packed, ...b.files]

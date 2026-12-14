@@ -1,3 +1,4 @@
+import * as special from './assignments.js'
 import { active as delegated } from './orders.js'
 import { unread } from './personnel.js'
 import * as paperwork from './paperwork.js'
@@ -141,7 +142,9 @@ export function departments(s) {
 export function contracts(s) {
   const o = s.job
   if (!o)
-    return `<div class="sectiontop"><h2>Available assignments</h2><small>${s.contracts} filed</small></div>
+    return (
+      special.link(s) +
+      `<div class="sectiontop"><h2>Available assignments</h2><small>${s.contracts} filed</small></div>
  <p class="intro">Run one temporary office alongside your posting. Each completed contract adds 4% to your main office’s speed permanently.</p>
  <div class="offers">${m
    .offers(s)
@@ -150,14 +153,18 @@ export function contracts(s) {
      return `<section class="paper offer">${badge(m.stations[i][1], i)}<small>Contract C-${pad(id + 1)}</small><h2>${name}</h2><p>${desc}</p><hr><b>${fmt(goal)} returns · ${m.bounty({ job: { id } })} merit</b><p>${m.stations[i][0]} at 55% capacity${id === 6 ? ' · Policy affects connections' : ''}</p>${btn('sign-' + id, 'Accept assignment' + go, 'primary spread wide')}</section>`
    })
    .join('')}</div>`
+    )
   const [name, desc, i, goal] = m.jobs[o.id]
-  return `<div class="desk contract"><section class="paper offer"><small>Active contract · Separate budget</small><h2>${name}</h2><p>${desc} ${m.stations[i][0]} is running at 55%.</p>${figures(s, o, 'j')}
+  return (
+    special.link(s) +
+    `<div class="desk contract"><section class="paper offer"><small>Active contract · Separate budget</small><h2>${name}</h2><p>${desc} ${m.stations[i][0]} is running at 55%.</p>${figures(s, o, 'j')}
  <div class="spread"><b>Contract funds</b><h2 id="jcash">${money(o.cash)}</h2></div></section>
  <section class="paper offer"><h2>Assignment progress</h2>${bar(o.done, goal, 'jobbar')}<b>${fmt(goal)} returns needed</b>
  ${o.id === 6 ? bar(o.links, 800, 'linkbar') + '<b>' + amount('linkcount', fmt(Math.floor(o.links))) + ' / 800 connections</b><p>Make one connection per 6 items on Balanced, 12 on Fast track or 4 on Appraisal.</p>' : ''}
  <p>Earn ${m.bounty(s)} merit and +4% permanent office speed. Any case helps both offices.</p>
  ${btn('collect', 'File contract' + go, 'primary wide', 'id="collect" ' + (m.fulfilled(s) ? '' : 'disabled'))}
  ${btn('withdraw', 'Withdraw', 'link')}</section>${operations(s, o, 'j')}${feature(s)}</div>`
+  )
 }
 export function researchView(s) {
   return `${btn('orders', icon('workflow', 18) + ' Delegation <b>' + (delegated(s) ? 'On' : 'Off') + '</b>', 'sub wide spread delegation')}<div class="booklinks">${btn('file-archive', icon('book-open') + 'Casebook · ' + s.book.best.reduce((a, n) => a + n, 0) + '/23', 'sub')}${btn('file-benefits', icon('medal') + 'Permanent abilities', 'sub')}</div><div class="research">${[

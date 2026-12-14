@@ -121,3 +121,35 @@ body[data-ink='2'] .stampbtn,
 .delegation {
   margin-bottom: 10px;
 }
+.specialLink {
+  margin-bottom: 12px;
+  gap: 8px;
+  text-align: left;
+}
+.specialLink span {
+  flex: 1;
+}
+.specialLink b {
+  color: var(--orange);
+  font-size: 13px;
+}
+#assignment .modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin: 10px 0;
+}
+#assignment .modes button {
+  font-size: 13px;
+  padding: 6px 2px;
+}
+#assignment .modes button.primary small {
+  color: white;
+}
+.fileLedger .bar {
+  background: #ffffff30;
+  margin: 10px 0 0;
+}
+.fileLedger .bar i {
+  background: var(--gold);
+}
