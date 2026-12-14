@@ -1,3 +1,4 @@
+import * as c from './precedents.js'
 import { postOffice } from './mail.js'
 export const posts = [
   [
@@ -58,9 +59,14 @@ export function specialty(s, i) {
 }
 export const sealNames = ['First class', 'Interdimensional', 'Eternal', 'Perpetual']
 export const workload = (seals) => [1, 3, 7, 14][seals] || 1
-export const goal = (s) => posts[s.post][2] * (s.post >= 4 ? workload(s.seals) : 1)
+export const goal = (s) =>
+  posts[s.post][2] * (s.post >= 4 && s.book.challenge ? workload(s.seals) : 1)
+export const target = (s) => Math.ceil(goal(s) * c.shares[s.post])
+export const grant = (s) =>
+  Math.min(300 * (s.post + 1), Math.floor(Math.max(0, s.desk.done - goal(s)) / 4))
+export const ready = (s) => s.desk.done + 1e-7 >= goal(s) && s.book.progress + 1e-7 >= target(s)
 export const directives = [
-  'Your slowest operation sets 70% of the pace. The remaining 30% comes from your average capacity.',
+  'The first station at capacity sets the pace. Studies can let paired items skip Claims or share a parcel.',
   'Coordinated departures. Every three levels at all three stations raise speed by 20%.',
   'Cross-indexing. Each level of Claims adds 4% to the return fee.',
   'Customs clearance. Appraisal earns triple fees here. Fast track doubles throughput.',
@@ -88,6 +94,12 @@ export const jobs = [
   ['A matter of gravity', 'Collect all objects currently falling upward.', 0, 8000],
   ['Lost causes', 'Legal has asked us to take another look.', 1, 44000],
   ['The great migration', 'Please return 30,000 left socks to their nesting grounds.', 2, 30000],
+  [
+    'The missing eight minutes',
+    'A passenger has misplaced a connection. Restore 800 connections and return 4,800 items.',
+    2,
+    4800,
+  ],
 ]
 export function office() {
   return { cash: 125, done: 0, l: [1, 1, 1], policy: 0 }
@@ -96,6 +108,7 @@ export function fresh(now = Date.now()) {
   return {
     v: 1,
     taps: 0,
+    book: c.book(),
     postal: postOffice(),
     stars: Array.from({ length: 10 }, () => []),
     at: now,
@@ -118,10 +131,20 @@ export function fresh(now = Date.now()) {
   }
 }
 export const limit = (s) => (12 + 4 * s.perks[2]) * 3600
-export const award = (s) =>
-  s.post === 7 && ready(s) ? 40 + 20 * s.seals : Math.floor(s.post ** 1.6)
-export const ready = (s) => s.desk.done >= goal(s)
-export const fulfilled = (s) => !!s.job && s.job.done >= jobs[s.job.id][3]
+export function award(s) {
+  if (s.post === 7 && ready(s)) return (40 + 20 * s.seals) * (s.book.challenge ? 2 : 1)
+  if (!s.post) return 0
+  // Deputy careers must do some work before qualifying again.
+  if (s.post === 1 && s.book.benefits[2] && s.desk.done < 600) return 0
+  return (
+    Math.floor(s.post ** 1.6) +
+    Number(s.desk.done >= goal(s) / 4) +
+    Number(s.desk.done >= goal(s) * 0.75) +
+    Number(s.book.rank === 3)
+  )
+}
+export const fulfilled = (s) =>
+  !!s.job && s.job.done >= jobs[s.job.id][3] && (s.job.id !== 6 || s.job.links >= 800)
 export const totalWins = (s) => s.wins.reduce((a, b) => a + b, 0)
 export function rates(s, o = s.desk) {
   const temp = o === s.job
@@ -129,7 +152,26 @@ export function rates(s, o = s.desk) {
     (x, i) =>
       x ** 1.45 * (temp ? (jobs[o.id][2] === i ? 0.55 : 1) : 1 + specialty(s, [0, 2, 1][i])),
   )
-  const base = Math.min(...sizes) * 0.7 + sizes.reduce((a, b) => a + b) * 0.1
+  const post = temp ? -1 : s.post
+  const b = s.book
+  const pair = c.pairs(s)
+  const automated = post > 0 && b.mode === 2 && b.progress + 1e-7 >= target(s)
+  const mode = automated ? 0 : b.mode
+  const entry = post > 0 ? c.modes[post][mode] : null
+  const load = c.studies.reduce((n, t, i) => n + (c.running(b, i) ? t.load / 60 : 0), 0)
+  const caps = [...sizes]
+  if (!temp) {
+    // Effective station capacity in items. A clerk stays on duty during a study.
+    caps[0] *= post < 2 ? 2 : 1.15
+    if (!post && o.l[1] > 1) caps[1] = 1.25 * (o.l[1] - 1) ** 1.45 * (1 + specialty(s, 2))
+    if (post === 1) caps[1] *= 2
+    caps[1] = Math.max(0.25, caps[1] - load) / (b.order === 0 ? 1 - pair : 1)
+    caps[2] *= (post === 0 ? 1.5 : 1) / (b.order === 1 ? 1 - pair / 2 : 1)
+    if (post === 1) caps[2] *= entry[1]
+  }
+  const base = temp
+    ? Math.min(...sizes) * 0.7 + sizes.reduce((a, b) => a + b) * 0.1
+    : Math.min(...caps)
   const mod = temp
     ? 1 + specialty(s, 3)
     : (1 + s.research[0] * 0.25) *
@@ -137,7 +179,6 @@ export function rates(s, o = s.desk) {
       (1 + s.contracts * 0.04) *
       (1 + totalWins(s) * 0.005) *
       (1 + specialty(s, 5) + s.seals * 0.25)
-  const post = temp ? -1 : s.post
   const boost =
     post === 1
       ? 1 + 0.2 * Math.floor(Math.min(...o.l) / 3)
@@ -150,13 +191,32 @@ export function rates(s, o = s.desk) {
             : post === 6
               ? 1 + 0.02 * s.research.reduce((a, b) => a + b, 0)
               : 1
-  const speed = base * mod * [1, 1.4, 0.75][o.policy] * boost
+  const caseBonus = temp ? 1 : 1 + 0.02 * b.best.reduce((a, n) => a + n, 0)
+  const factor =
+    mod *
+    (temp ? 1 : 1 + network(s) * 0.12) *
+    [1, 1.4, 0.75][o.policy] *
+    boost *
+    caseBonus *
+    (post > 1 ? entry[1] : 1)
+  const speed = base * factor
+  const ratio = temp ? (o.id === 6 ? [1 / 6, 1 / 12, 1 / 4][o.policy] : 0) : (entry?.[2] ?? 0)
   const fee =
     2 *
     [1, 0.5, post === 3 ? 3 : 2][o.policy] *
     (temp ? 1 : 1 + s.research[1] * 0.4 + specialty(s, 4)) *
     (post === 2 ? 1 + o.l[1] * 0.04 : 1)
-  return { speed, money: fee * speed, fee }
+  return {
+    speed,
+    money: fee * speed,
+    fee,
+    ratio,
+    service: speed * ratio,
+    capacities: caps.map((x) => x * factor),
+    tight: caps.indexOf(Math.min(...caps)),
+    automated,
+    pair,
+  }
 }
 export function quote(s, o, i) {
   const cost = Math.ceil(
@@ -174,7 +234,13 @@ export function best(s, o = s.desk) {
   const options = [0, 1, 2]
     .map((i) => ({ ...quote(s, o, i), i }))
     .sort((a, b) => b.more / b.cost - a.more / a.cost)
-  return options.find((q) => q.cost <= o.cash && q.more > 0) || options[0]
+  const useful = options.find((q) => q.cost <= o.cash && q.more > 1e-9)
+  if (useful || options[0].more > 1e-9 || o === s.job) return useful || options[0]
+  // If two stations tie, raise the more affordable constraint first.
+  const r = rates(s, o)
+  return options
+    .filter((q) => r.capacities[q.i] <= r.speed + 1e-8)
+    .sort((a, b) => a.cost - b.cost)[0]
 }
 // Allocate one fixed budget to sequential upgrades, quoting each marginal gain
 // again after the bottleneck moves. The preview does not mutate either office.
@@ -182,11 +248,17 @@ export function plan(s, key, share = 1) {
   const o = s[key],
     draft = { ...o, cash: o.cash * share, l: [...o.l] },
     state = { ...s, [key]: draft }
+  // A partially funded set can lose the Solar alignment bonus. Keep the fastest
+  // affordable stopping point, even when a later purchase restores the bonus.
+  let result = { levels: [...draft.l], cost: 0, rate: rates(state, draft).speed }
   for (let i = 0; i < 400; i++) {
     const next = best(state, draft)
     if (!upgrade(state, draft, next.i)) break
+    const rate = rates(state, draft).speed
+    if (rate >= result.rate)
+      result = { levels: [...draft.l], cost: o.cash * share - draft.cash, rate }
   }
-  return { levels: draft.l, cost: o.cash * share - draft.cash, rate: rates(state, draft).speed }
+  return result
 }
 export function upgrade(s, o, i) {
   const { cost } = quote(s, o, i)
@@ -195,13 +267,77 @@ export function upgrade(s, o, i) {
   o.l[i]++
   return true
 }
-function work(s, o, seconds) {
-  const r = rates(s, o),
-    n = r.speed * seconds
+function credit(s, o, r, n) {
   o.done += n
-  o.cash += r.money * seconds
-  if (o === s.desk) s.lifetime += n
-  return { n, pay: r.money * seconds }
+  o.cash += r.fee * n
+  if (o === s.desk) {
+    s.lifetime += n
+    const b = s.book
+    b.progress += n * r.ratio
+    if (b.order === 0) b.bypass += n * r.pair
+    if (b.order === 1) b.packed += (n * r.pair) / 2
+  } else if (o.id === 6) o.links += n * r.ratio
+}
+// Studies and the automatic timetable can change the rate during a single absence.
+// Jump to those boundaries, including when applying a case award or Lost Time.
+function boundary(s, r) {
+  const b = s.book
+  return Math.min(
+    ...[0, 1].filter((i) => c.running(b, i)).map((i) => c.remaining(s, i)),
+    s.post && b.mode === 2 && !r.automated ? (target(s) - b.progress) / r.service : Infinity,
+  )
+}
+function work(s, o, seconds) {
+  const isDesk = o === s.desk
+  const before = isDesk ? s.book.progress : 0
+  let n = 0,
+    pay = 0
+  while (seconds > 0) {
+    const r = rates(s, o)
+    const dt = isDesk ? Math.min(seconds, boundary(s, r)) : seconds
+    credit(s, o, r, r.speed * dt)
+    if (isDesk) c.complete(s, dt)
+    n += r.speed * dt
+    pay += r.money * dt
+    seconds -= dt
+  }
+  return { n, pay, service: isDesk ? s.book.progress - before : 0 }
+}
+export function draft(s) {
+  return { ...s, book: structuredClone(s.book), desk: { ...s.desk, l: [...s.desk.l] } }
+}
+export function forecast(s, seconds, change) {
+  const f = draft(s)
+  if (change) change(f)
+  return { ...work(f, f.desk, seconds), rate: rates(f).speed }
+}
+export function eta(s, returns = goal(s), service = target(s)) {
+  const f = draft(s)
+  let total = 0
+  for (;;) {
+    const r = rates(f)
+    const left = Math.max(
+      0,
+      (returns - f.desk.done) / r.speed,
+      service > f.book.progress ? (service - f.book.progress) / r.service : 0,
+    )
+    const next = boundary(f, r)
+    if (left <= next) return total + left
+    work(f, f.desk, next)
+    total += next
+  }
+}
+export const pending = (s) => s.post >= 2 && s.desk.done >= goal(s) / 3 && !s.book.appeals[s.post]
+export const network = (s) => s.book.appeals.filter((x) => x === 2).length
+export function resolveAppeal(s, choice) {
+  if (!pending(s) || ![1, 2].includes(choice)) return false
+  s.book.appeals[s.post] = choice
+  if (choice === 1) {
+    // A one-off team clears a fixed part of the queue, including its service cases.
+    const n = goal(s) * 0.15
+    credit(s, s.desk, { ...rates(s), ratio: c.shares[s.post] }, n)
+  }
+  return true
 }
 export function stampValue(s) {
   return (3 + Math.floor(rates(s).speed * 0.15)) * (s.taps % 10 === 9 ? 3 : 1)
@@ -209,12 +345,14 @@ export function stampValue(s) {
 export function stamp(s) {
   const n = stampValue(s)
   s.taps++
-  return work(s, s.desk, n / rates(s).speed)
+  const r = rates(s)
+  credit(s, s.desk, r, n)
+  return { n, pay: r.fee * n }
 }
 export function tick(s, now = Date.now()) {
   const elapsed = Math.max(0, (now - s.at) / 1000)
   const dt = Math.min(limit(s), elapsed)
-  s.at = now
+  s.at = Math.max(now, s.at)
   const ink = (dt * s.postal.ranks[0]) / 600
   s.postal.ink += ink
   const gained =
@@ -223,7 +361,19 @@ export function tick(s, now = Date.now()) {
       : 0
   s.bank += gained
   if (s.job) work(s, s.job, dt)
-  return { elapsed, dt, gained, ink, ...work(s, s.desk, dt) }
+  const b = s.book
+  const before = [b.bypass, b.packed, ...b.files]
+  const earned = work(s, s.desk, dt)
+  return {
+    elapsed,
+    dt,
+    gained,
+    ink,
+    ...earned,
+    bypass: b.bypass - before[0],
+    packed: b.packed - before[1],
+    finished: [0, 1].filter((i) => c.known(b, i) && before[2 + i] !== b.files[i]),
+  }
 }
 export function spendTime(s, amount, o = s.desk) {
   const t = Math.min(s.bank, amount)
@@ -231,22 +381,27 @@ export function spendTime(s, amount, o = s.desk) {
   s.bank -= t
   return work(s, o, t)
 }
-function transfer(s) {
+function transfer(s, bonus = 0) {
   s.desk = office()
-  s.desk.cash = (s.desk.cash + 250 * s.perks[1]) * (1 + specialty(s, 7))
+  s.desk.cash = (s.desk.cash + 250 * s.perks[1]) * (1 + specialty(s, 7)) + bonus
+  c.chapter(s)
 }
 export function promote(s) {
   if (!ready(s) || s.post === posts.length - 1) return false
-  transfer(s)
+  const bonus = grant(s)
+  s.book.path[s.post] = s.post ? s.book.mode : s.book.order + 1
   s.post++
+  transfer(s, bonus)
   return true
 }
-export function retire(s) {
-  if (!award(s)) return false
-  s.medals += award(s)
+export function retire(s, challenge = false) {
+  const earned = award(s)
+  if (!earned) return false
+  const won = s.post === 7 && ready(s)
+  s.medals += earned
+  if (won) s.seals = Math.min(3, s.seals + 1)
+  c.restart(s, earned, won, !!challenge && s.seals > 0)
   s.careers++
-  if (s.post === 7 && ready(s)) s.seals = Math.min(3, s.seals + 1)
-  s.post = 0
   s.research.fill(0)
   transfer(s)
   return true
@@ -269,10 +424,11 @@ export function offers(s) {
 }
 export function sign(s, id) {
   if (s.job || !offers(s).includes(id)) return false
-  s.job = { ...office(), id }
+  s.job = { ...office(), id, links: 0 }
   return true
 }
-export const bounty = (s) => (jobs[s.job.id][3] >= 30000 ? 3 : jobs[s.job.id][3] >= 8000 ? 2 : 1)
+export const bounty = (s) =>
+  s.job.id === 6 ? 4 : jobs[s.job.id][3] >= 30000 ? 3 : jobs[s.job.id][3] >= 8000 ? 2 : 1
 export function collect(s) {
   if (!fulfilled(s)) return false
   s.medals += bounty(s)

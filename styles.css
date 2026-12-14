@@ -1264,3 +1264,282 @@ dialog button small {
   transition: none !important;
   animation: none !important;
 }
+
+/* Casebook · one live file per jurisdiction. */
+.stampbtn {
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.agenda {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.agenda .sectiontop {
+  min-height: 39px;
+  gap: 6px;
+}
+.agenda .sectiontop small {
+  font-size: 10px;
+  color: var(--faint);
+  text-align: right;
+}
+.agenda .paper {
+  flex: 1;
+  display: grid;
+  grid-template-rows: repeat(3, 1fr);
+}
+.docket {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  padding: 8px 13px;
+  min-height: 51px;
+}
+.docket + .docket {
+  border-top: 1px solid var(--line);
+}
+.docket span {
+  flex: 1;
+}
+.docket svg {
+  color: var(--green);
+}
+.docket b,
+.docket small {
+  display: block;
+}
+.docket b {
+  font-size: 16px;
+  margin-top: 3px;
+}
+.docket small {
+  font-size: 10px;
+  color: var(--faint);
+}
+.docket:hover,
+.filepick:hover {
+  background: #ebefe5;
+}
+.station .constraint {
+  color: var(--orange);
+  font-weight: 700;
+}
+.station .bar {
+  margin-top: 5px;
+  height: 4px;
+}
+.station .constraint + .bar i {
+  background: var(--orange);
+}
+.servicebar {
+  min-height: 35px;
+}
+.servicebar span {
+  font-size: 12px;
+  font-weight: 700;
+}
+.booklinks {
+  display: flex;
+  gap: 9px;
+  margin: 0 0 15px;
+}
+.booklinks button {
+  flex: 1;
+}
+dialog .filenote {
+  border-left: 3px solid var(--orange);
+  padding: 10px;
+  background: #fff0ca;
+  color: #3e3318;
+}
+.fileblock {
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+}
+.fileblock.chosen {
+  background: #ecf1e6;
+  border-color: var(--green);
+}
+.fileblock p,
+dialog .fine {
+  font-size: 13px;
+}
+.forecast {
+  display: flex;
+  justify-content: space-between;
+  gap: 9px;
+  margin: 8px 0;
+}
+.forecast span {
+  flex: 1;
+  padding-left: 9px;
+  border-left: 2px solid var(--line);
+  font-size: 13px;
+}
+.forecast b {
+  display: block;
+  font: 700 23px Cond;
+}
+.archiveRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid #d7dece;
+}
+.archiveRow span {
+  flex: 1;
+}
+.archiveTitle {
+  margin-top: 16px;
+}
+.lesson > small {
+  font-size: 12px;
+  color: var(--faint);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.picklist {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.filepick {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  padding: 9px 10px;
+  min-height: 45px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.filepick b {
+  flex: 1;
+}
+.filepick span {
+  font: 12px Mono;
+  white-space: pre-wrap;
+  text-align: right;
+}
+.filepick[aria-pressed='true'] {
+  background: var(--green);
+  color: var(--white);
+  border-color: var(--green);
+}
+.filepick[aria-pressed='true'] svg {
+  color: var(--gold);
+}
+.lesson .answer {
+  font-weight: 600;
+  background: #eeeede;
+  padding: 9px 11px;
+  margin: 9px 0 0;
+  font-size: 14px;
+}
+.lesson .correct {
+  background: #d8ebd8;
+  color: #124b34;
+}
+.trainline {
+  background: var(--green);
+  color: var(--white);
+  padding: 11px;
+  margin: 8px 0;
+  font: 12px Mono;
+}
+.seats,
+.districts {
+  display: flex;
+  gap: 5px;
+  margin-top: 10px;
+}
+.seats i {
+  height: 14px;
+  border: 1px solid var(--gold);
+  flex: 1;
+}
+.seats .occupied {
+  background: var(--gold);
+}
+.districts span {
+  flex: 1;
+  text-align: center;
+  background: #f1ecd9;
+  padding: 8px 0;
+}
+.districts .right {
+  background: #d8ebd8;
+}
+.districts .over {
+  background: #ffdfc7;
+  color: var(--orange);
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) .filepick[aria-pressed='true'] svg {
+    animation: sealIn 0.43s ease-out;
+  }
+  @keyframes sealIn {
+    0% {
+      transform: rotate(-15deg) scale(1.5);
+    }
+    33% {
+      transform: scale(0.85);
+    }
+    65% {
+      transform: scale(1.1);
+    }
+  }
+}
+@media (max-width: 960px) {
+  .agenda .sectiontop h2 {
+    font-size: 21px;
+  }
+  .docket {
+    padding: 7px 9px;
+    gap: 9px;
+  }
+  .docket b {
+    font-size: 14px;
+  }
+}
+@media (max-width: 700px) {
+  .booklinks {
+    gap: 5px;
+  }
+  .booklinks button {
+    font-size: 13px;
+    padding: 6px;
+  }
+  .agenda .sectiontop {
+    min-height: 25px;
+  }
+}
+@media (orientation: landscape) and (max-height: 535px) {
+  .agenda .sectiontop {
+    min-height: 22px;
+  }
+  .agenda .sectiontop h2 {
+    font-size: 18px;
+  }
+  .docket small {
+    display: none;
+  }
+  .docket {
+    min-height: 40px;
+    padding: 4px 8px;
+  }
+  .docket b {
+    font-size: 13px;
+    margin: 0;
+  }
+  .station .bar {
+    margin-top: 2px;
+  }
+}

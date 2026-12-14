@@ -1,3 +1,5 @@
+import * as c from './precedents.js'
+import { handle as fileAction } from './casebook.js'
 import { release, watchUpdates } from './updates.js'
 import * as m from './sim.js'
 import * as view from './view.js'
@@ -47,7 +49,18 @@ let s = m.fresh(),
 let notice, installer, preview
 const sound = audio(() => s.sound)
 const { chime } = sound
-let budget
+let budget,
+  deskKey = ''
+function signature() {
+  const b = s.book
+  return [
+    b.order,
+    ...b.files.map((_, i) => c.known(b, i)),
+    m.rates(s).automated,
+    m.ready(s),
+    !!m.award(s),
+  ].join('/')
+}
 function validate(raw) {
   if (raw.length > 1e6 || /[<>]/.test(raw)) throw Error()
   const d = JSON.parse(raw, (k, v) => {
@@ -73,7 +86,7 @@ function validate(raw) {
     !check(d.desk) ||
     !int(d.post, 7) ||
     !int(d.last, 9) ||
-    (d.job && (!check(d.job) || !int(d.job.id, 5))) ||
+    (d.job && (!check(d.job) || !int(d.job.id, 6))) ||
     !list(d.wins, 10, 1e7) ||
     !list(d.perks, 4, 10) ||
     !list(d.research, 4, 10) ||
@@ -85,6 +98,8 @@ function validate(raw) {
     d.games.length !== 10
   )
     throw Error()
+  c.restore(d)
+  if (d.job?.id === 6 && !(typeof d.job.links === 'number' && d.job.links >= 0)) throw Error()
   d.stars ??= d.wins.map((n) => Array(Math.min(n, 120)).fill(1))
   d.postal ??= postOffice()
   d.taps ??= 0
@@ -189,14 +204,20 @@ function save() {
 function dialog(title, body, tag = 'Bureau notice') {
   modal.innerHTML = `<div class="spread"><small>${tag}</small>${btn('close', icon('x'), 'link', 'aria-label="Close"')}</div><h2 id="modal-title">${title}</h2>${body}`
   if (!modal.open) modal.showModal()
+  modal.scrollTop = 0
 }
 function settings() {
+  let backup = false
+  try {
+    backup = !!localStorage.getItem(key + '.before-casebook')
+  } catch {}
   dialog(
     'Settings',
     `<p>Office records are saved automatically on this device. Export a copy to transfer your career.</p>
  ${btn('toggle', 'Sound effects <b>' + (s.sound ? 'On' : 'Off') + '</b>', 'sub spread wide')}
  ${btn('motion', 'Motion <b>' + (s.motion ? 'On' : 'Off') + '</b>', 'sub spread wide')}
  <hr>${btn('export', 'Export record' + icon('download'), 'sub spread wide')}
+ ${backup ? btn('backup', 'Export pre-update record' + icon('download'), 'sub spread wide') : ''}
  ${btn('import', 'Import record' + icon('upload'), 'sub spread wide')}
  <hr>${btn('install', 'Install app' + icon('plus'), 'primary spread wide')}
  <p class="fine">Bureau of Lost &amp; Found · v${release}${navigator.serviceWorker ? ' · Auto-update on open' : ''}<br>${fmt(Math.floor(s.lifetime))} lifetime returns · ${m.limit(s) / 3600}h offline limit</p>`,
@@ -224,6 +245,7 @@ function render() {
     current >= 0
       ? playView(active(), undo.length, s.postal, running, !!practice)
       : view.heading(s, tab) + content[tab](s)
+  deskKey = signature()
   priorityKey = view.priority(s)[2]
   if (focus && !modal.open)
     document.querySelector('[data-a="' + focus + '"]')?.focus({ preventScroll: true })
@@ -249,6 +271,15 @@ function navigate(dest, id = -1) {
 }
 function live() {
   if (current >= 0) return
+  if (deskKey !== signature()) {
+    render()
+    if (
+      modal.open &&
+      $('#modal .fileblock') &&
+      $('#modal-title')?.textContent === 'Evidence cabinet'
+    )
+      fileAction(s, 'file-cabinet', dialog, toast)
+  }
   const set = (id, value) => {
     const el = document.getElementById(id)
     if (el) el.textContent = value
@@ -258,6 +289,12 @@ function live() {
     if (el) el.style.width = Math.min(100, val * 100) + '%'
   }
   const o = s.desk
+  for (const i of [0, 1])
+    if (c.running(s.book, i)) {
+      const t = time(Math.ceil(c.remaining(s, i)))
+      set('studyTime' + i, t)
+      fill('studyBar' + i, s.book.files[i] / c.studies[i].seconds)
+    }
   set('stampValue', '+' + fmt(m.stampValue(s)))
   set('cash', money(o.cash))
   set('done', fmt(Math.floor(o.done)))
@@ -266,6 +303,10 @@ function live() {
   for (const el of document.querySelectorAll('[data-cost]'))
     el.disabled = +el.dataset.cost > (el.dataset.type === 'j' ? s.job : o).cash
   if (s.job) {
+    if (s.job.id === 6) {
+      set('linkcount', fmt(Math.floor(s.job.links)))
+      fill('linkbar', s.job.links / 800)
+    }
     set('jcash', money(s.job.cash))
     set('jdone', fmt(Math.floor(s.job.done)))
     fill('jobbar', s.job.done / m.jobs[s.job.id][3])
@@ -277,6 +318,12 @@ function live() {
       $('#priority').innerHTML = view.priorityCard(s)
       priorityKey = next
     }
+    set('towardService', fmt(Math.floor(s.book.progress)))
+    if (s.post) fill('servicebar', s.book.progress / m.target(s))
+    set('officeETA', m.ready(s) ? 'Quota met' : time(Math.ceil(m.eta(s))) + ' to quota')
+    const active = [0, 1].filter((i) => c.running(s.book, i))
+    if (active.length)
+      set('studyEta', time(Math.ceil(Math.min(...active.map((i) => c.remaining(s, i))))))
     const q = m.best(s)
     set('eta', time(Math.ceil((q.cost - o.cash) / m.rates(s).money)))
   }
@@ -513,20 +560,53 @@ async function gameAction(act, x, y, drag) {
   }
 }
 function reviewRetirement() {
+  const won = s.post === 7 && m.ready(s),
+    pay = m.award(s)
+  const next = [0.25, 0.75].map((v) => m.goal(s) * v).find((v) => v > s.desk.done)
+  const seal = Math.min(3, s.seals + Number(won))
+  const benefit = c.benefits.find((t, i) => !s.book.benefits[i] && t[1] <= pay + s.medals)
+  const start = s.book.benefits[2] ? 'Regional' : 'Municipal'
   dialog(
-    s.post === 7 && m.ready(s) ? 'Everything accounted for' : 'Voluntary retirement',
-    `<p>Receive <b>${m.award(s)} merit</b> and start again at the Municipal Office. You give up this posting, its funds and career research.</p><p>Keep permanent benefits, games, mastery, contracts and lost time.</p>${btn('retire-ok', 'Retire for ' + m.award(s) + ' merit', 'primary wide')}${btn('close', 'Keep this posting', 'sub wide')}`,
+    won ? c.endings[c.verdict(s)] : 'Voluntary retirement',
+    (won ? '<p class="filenote">' + c.outcome(s) + '</p>' : '') +
+      '<p>Receive <b>' +
+      pay +
+      ' merit</b>. Start at ' +
+      start +
+      ' with ' +
+      (s.medals + pay) +
+      ' merit.' +
+      (benefit ? ' Enough for ' + benefit[0] + '.' : '') +
+      '</p>' +
+      (won && s.seals < 3 ? '<p>New seal · +25% permanent office speed.</p>' : '') +
+      (!won && next
+        ? '<p>One more merit at ' +
+          fmt(next) +
+          ' returns, in about ' +
+          time(Math.ceil(m.eta(s, next, 0))) +
+          '.</p>'
+        : '') +
+      (!won && s.post === 7
+        ? '<p>Complete both goals for ' +
+          (40 + 20 * s.seals) * (s.book.challenge ? 2 : 1) +
+          ' merit.</p>'
+        : '') +
+      '<p>Reset local funds, equipment, studies and career research. Keep your discoveries, permanent abilities, departments, mastery, contracts and Lost Time.</p>' +
+      (s.post === 7 && s.book.rank < 3
+        ? btn('file-lesson', 'Decide the remaining claims · ' + s.book.rank + '/3', 'sub wide')
+        : '') +
+      btn('retire-ok', 'Retire · Standard quotas', 'primary wide', pay ? '' : 'disabled') +
+      (seal
+        ? btn(
+            'retire-hard',
+            'Challenge · ×' + m.workload(seal) + ' late quotas for double final merit',
+            'sub wide',
+            pay ? '' : 'disabled',
+          )
+        : '') +
+      btn('close', 'Keep this posting', 'sub wide'),
     'Service record',
   )
-  if (s.post === 7 && m.ready(s) && s.seals < 3)
-    modal
-      .querySelector('p')
-      .insertAdjacentHTML(
-        'afterend',
-        '<p><b>New universal seal</b> · +25% permanent speed. From the Planetary Bureau onward, future targets will be ×' +
-          m.workload(s.seals + 1) +
-          ' the original quotas.</p>',
-      )
 }
 function action(code) {
   if (busy) return
@@ -538,6 +618,23 @@ function action(code) {
     return
   }
   if (!['sound', 'toggle', 'stamp', 'upgrade', 'study', 'fund', 'advance'].includes(a)) chime(365)
+  if (a === 'file') {
+    const position = modal.scrollTop
+    const dismiss = fileAction(s, code, dialog, toast)
+    if (v === 'pick' || v === 'auto') modal.scrollTop = position
+    if (v === 'pick' && modal.querySelector('.answer.correct'))
+      modal.querySelector('.lesson .primary').scrollIntoView({ block: 'nearest' })
+    if (dismiss) modal.close()
+    if (
+      !['pick', 'lesson', 'orders', 'cabinet', 'archive', 'benefits', 'intro', 'compare'].includes(
+        v,
+      )
+    )
+      render()
+    if (v === 'certify') chime(740, 90)
+    save()
+    return
+  }
   if (a === 'tab') navigate(v)
   if (a === 'game') navigate('departments', i)
   if (a === 'close') modal.close()
@@ -819,20 +916,46 @@ function action(code) {
   }
   if (a === 'promote' || a === 'career') {
     const next = m.posts[s.post + 1]
-    const p = next
-      ? 'Return ' +
+    const body = m.ready(s)
+      ? '<p class="filenote">' + c.outcome(s) + '</p>'
+      : '<p>Return ' +
         fmt(m.goal(s)) +
-        ' items to become ' +
-        next[1] +
-        ' at the ' +
-        next[0] +
-        '.</p><p><b>New office rule</b> ' +
-        m.directives[s.post + 1]
-      : 'Complete this assignment to earn the highest retirement award.'
+        ' items' +
+        (s.post ? ' and reach ' + fmt(m.target(s)) + ' ' + c.subjects[s.post].toLowerCase() : '') +
+        '. At this pace, allow ' +
+        time(Math.ceil(m.eta(s))) +
+        '.</p>'
     dialog(
       next ? 'Next promotion' : 'Universal service',
-      `<p>${p}</p><p>Each promotion replaces your current office, stations and cash. Keep your research, games, permanent benefits and contract.</p>
-  ${m.ready(s) ? btn(next ? 'advance' : 'retire', next ? 'Accept promotion' : 'Review retirement', 'primary wide') : btn('close', 'Back to work', 'primary wide')}`,
+      body +
+        (next
+          ? '<p><b>' +
+            next[0] +
+            '</b> · ' +
+            c.summaries[s.post + 1] +
+            '</p><p>Replace this office, stations and funds. Keep research, active studies, permanent benefits, games and contracts. Every four excess returns add $1 to your new budget up to ' +
+            money(300 * (s.post + 1)) +
+            '. Current grant · ' +
+            money(m.grant(s)) +
+            '.</p>'
+          : '') +
+        (m.ready(s)
+          ? btn(
+              next ? 'advance' : 'retire',
+              next ? 'Accept promotion' : 'Review retirement',
+              'primary wide',
+            )
+          : '') +
+        (m.pending(s) ? btn('file-appeal', 'Resolve a pending appeal', 'sub wide') : '') +
+        (s.post && s.book.rank < 3
+          ? btn(
+              'file-lesson',
+              'Finish this file before leaving · ' + s.book.rank + '/3',
+              'sub wide',
+            )
+          : '') +
+        (next ? btn('tab-research', 'Invest funds before transfer', 'sub wide') : '') +
+        btn('close', 'Back to work', 'sub wide'),
       'Personnel file',
     )
   }
@@ -842,7 +965,7 @@ function action(code) {
     toast('Promoted to ' + m.posts[s.post][1] + '!')
   }
   if (a === 'retire') {
-    if (v === 'ok' && m.retire(s)) {
+    if (['ok', 'hard'].includes(v) && m.retire(s, v === 'hard')) {
       navigate('desk')
       feel.promotion(sound)
       toast('A new career begins.')
@@ -870,7 +993,7 @@ function action(code) {
                   'Use all on ' +
                     (k === 'job' ? 'contract' : 'office') +
                     ' · +' +
-                    fmt(s.bank * m.rates(s, s[k]).speed) +
+                    fmt(k === 'desk' ? m.forecast(s, s.bank).n : s.bank * m.rates(s, s[k]).speed) +
                     ' returns',
                   'primary wide',
                 ),
@@ -884,11 +1007,16 @@ function action(code) {
     render()
     toast('Lost time recovered.')
   }
-  if (a === 'export') {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' })),
+  if (a === 'export' || a === 'backup') {
+    const url = URL.createObjectURL(
+        new Blob(
+          [a === 'backup' ? localStorage.getItem(key + '.before-casebook') : JSON.stringify(s)],
+          { type: 'application/json' },
+        ),
+      ),
       link = document.createElement('a')
     link.href = url
-    link.download = 'bureau-record.json'
+    link.download = a === 'backup' ? 'bureau-before-casebook.json' : 'bureau-record.json'
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 5000)
   }
@@ -920,7 +1048,11 @@ function wake() {
     dialog(
       'While you were away',
       `<p>Your staff worked for ${time(t.dt)}${t.elapsed > t.dt ? ' (offline limit)' : ''}.</p><div class="receipt">+${fmt(t.n)} returns<br>+${money(t.pay)} in fees<br>+${time(t.gained)} lost time${t.ink >= 1 ? '<br>+' + fmt(t.ink) + ' postmarks' : ''}</div>
-  <p>${m.ready(s) ? 'Your next posting is ready.' : s.job ? 'Your contract office worked the same hours.' : 'All earnings have been filed.'}</p>${btn('close', 'Continue' + go, 'primary wide')}`,
+  ${t.finished.map((i) => '<p><b>' + c.studies[i].name + '</b> proved · ' + (s.book.order === i ? 'in force' : 'filed') + '</p>').join('')}
+  ${t.bypass >= 1 ? '<p>' + fmt(Math.floor(t.bypass)) + ' items skipped Claims.</p>' : ''}
+  ${t.packed >= 1 ? '<p>' + fmt(Math.floor(t.packed)) + ' parcels saved.</p>' : ''}
+  ${s.post ? '<p>' + c.subjects[s.post] + ' · +' + fmt(Math.floor(t.service)) + '</p>' : ''}
+  <p>${m.ready(s) ? c.outcome(s) : s.job ? 'Your contract office worked the same hours.' : 'All earnings have been filed.'}</p>${btn('close', 'Continue' + go, 'primary wide')}`,
       'Shift report',
     )
   }
@@ -946,8 +1078,46 @@ document.addEventListener('keydown', (e) => {
     action('bookmark')
   }
 })
+// The first tap still uses the normal click path. A sustained press files a short stack.
+let holdTimer,
+  holdButton,
+  held = false
+function stopStamp() {
+  clearTimeout(holdTimer)
+  holdButton = null
+}
+function beginStamp(e) {
+  const button = e.target.closest('.stampbtn')
+  if (!button || e.button !== 0 || e.isPrimary === false || holdButton) return
+  stopStamp()
+  holdButton = button
+  held = false
+  if (e.pointerId !== undefined) {
+    e.preventDefault()
+    button.setPointerCapture(e.pointerId)
+  }
+  let count = 0
+  function press() {
+    if (!button.isConnected || holdButton !== button || modal.open || document.hidden)
+      return stopStamp()
+    held = true
+    action('stamp')
+    if (++count < 10) holdTimer = setTimeout(press, 235)
+  }
+  holdTimer = setTimeout(press, 380)
+}
+main.addEventListener('pointerdown', beginStamp)
+main.addEventListener('mousedown', (e) => {
+  if (!e.sourceCapabilities?.firesTouchEvents) beginStamp(e)
+})
+for (const type of ['mouseup', 'pointerup', 'pointercancel', 'lostpointercapture', 'blur'])
+  window.addEventListener(type, stopStamp)
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-a]')
+  if (el?.dataset.a === 'stamp' && held && (e.detail || e.pointerType)) {
+    held = false
+    return
+  }
   if (el) {
     e.preventDefault()
     action(el.dataset.a)
@@ -962,6 +1132,16 @@ try {
   if (raw) {
     try {
       s = validate(raw)
+      if (
+        !Object.hasOwn(JSON.parse(raw), 'book') &&
+        !localStorage.getItem(key + '.before-casebook')
+      ) {
+        try {
+          localStorage.setItem(key + '.before-casebook', raw)
+        } catch {
+          toast('Save backup unavailable. Export a copy in Settings.')
+        }
+      }
     } catch {
       localStorage.setItem(key + '.recovery.' + Date.now(), raw)
       toast('Unreadable save. A recovery copy was kept in local storage.')

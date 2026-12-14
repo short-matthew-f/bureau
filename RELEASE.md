@@ -1,8 +1,41 @@
-# Bureau of Lost & Found · 3.1
+# Bureau of Lost & Found · 4.0
 
 [Open the Bureau](https://short-matthew-f.github.io/bureau/)
 
-The deputy commissioner has approved ten new procedures for finding things. The procedure for finding the deputy commissioner is still in committee.
+The same left glove has requested a monthly rail pass. The Bureau has opened an investigation.
+
+## Start at your desk
+
+Tap or hold **Stamp** to help clear the first stack, or leave it to the clerks. At twelve returns, compare hiring a clerk with studying matching labels. Neither choice locks out the other. A study borrows clerks and file space. **Study & apply** puts the result to work even while you are away. **Study & hold** leaves it in the cabinet for your approval.
+
+Look for **Full** under Operations. The slowest station sets the pace. An upgrade marked **Reserve** adds capacity without immediately raising the rate. Matching tags let pairs skip Claims. Shared parcels let two items ride in one space. You can switch rulings for free in **Standing orders**.
+
+## Your next posting
+
+From Regional onward, meet a return target and a service target. Tap the first standing order to compare both rates and the estimated time to promotion. There are three optional training problems per posting. Each new finding adds two percentage points to your permanent casebook bonus. Complete a file to unlock an expert order that automatically switches to volume after the service goal is met.
+
+| Posting | What to watch |
+| --- | --- |
+| Municipal | A repeated label can count as evidence. |
+| Regional | Allow time to change trains. A connection exactly at departure counts. |
+| National | Fit verified titles into a limited number of file spaces. |
+| International | Recognize every port with two treaties. |
+| Planetary | Combine routes without sending too many crews to any district. |
+| Solar System | Allow time for the signal to travel both ways. |
+| Galactic | Each delegate may sign only one definition of home. |
+| Universal | The last three claims decide which of three endings goes in the archive. |
+
+From National onward a visiting team offers help one third of the way through the return quota. Clear 15% of both targets immediately or open a branch for an extra 12 percentage points of speed until retirement. A promotion closes that appeal. Excess returns fund a capped grant at the next posting. Spend remaining cash on career research before you leave.
+
+## Careers and saves
+
+Open **Research** for the casebook, retirement preview and four permanent abilities. Keep more files open, retain discoveries as active rulings, appoint a Municipal deputy or carry staff training forward. A universal seal grants permanent speed. Higher late quotas are now an optional challenge with double final merit. New careers change the mix of paired items and the training problems.
+
+Existing games keep the active posting, games, research, contracts and permanent progress. Returns already on file count toward the new service goal. The first upgrade keeps the old record locally when storage permits. Use **Settings → Export pre-update record** for that backup or **Export record** for your current progress.
+
+## Departments and contracts
+
+One temporary office can run alongside your posting. In the new railway contract, compare how office policy affects connections and returns. All ten departments remain available at every rank.
 
 Each department has 120 campaign cases. You can return to any unlocked case from the gold level tab. A replay can improve your stars and your personal best. Only the first win pays the office. One star is enough to advance.
 
