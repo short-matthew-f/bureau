@@ -176,11 +176,11 @@ function forge(g, old, fx, tiles, dir, { knock, chime }) {
     cells[fx.fresh],
     [
       { opacity: 0, scale: '.56' },
-      { opacity: 1, scale: '1.065', offset: 0.68 },
-      { scale: '.985', offset: 0.87 },
+      { opacity: 1, scale: '1.08', offset: 0.65, easing: 'ease-in-out' },
+      { scale: '.98', offset: 0.86, easing: 'ease-out' },
       { scale: '1' },
     ],
-    172,
+    192,
     ms,
     'linear',
   )
@@ -463,12 +463,13 @@ export function afterMove(g, old, act, x, y, drag, fx, tiles, sound) {
             animate(
               el,
               [
-                { translate: '0 9px', opacity: 0 },
-                { translate: '0 -2px', opacity: 1, offset: 0.69 },
+                { translate: '0 9px', opacity: 0, easing: 'ease-out' },
+                { translate: '0 -2.5px', opacity: 1, offset: 0.62, easing: 'ease-in-out' },
                 { translate: '0 0', opacity: 1 },
               ],
-              184,
+              204,
               40 * i,
+              'linear',
             ),
           )
       }

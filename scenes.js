@@ -41,7 +41,7 @@ async function dispatch(f, items, chime) {
   await timeline(191)
 }
 
-const contact = 0.67
+const contact = 0.64
 const columnDelay = 2
 
 // Map source slots back onto the settled board. Travel the luggage and
@@ -66,7 +66,7 @@ function rain(board, f, ms) {
     }
     if (!rows && !move?.label) continue
     const y = -(rows || 0) * pitch
-    const rebound = rows ? Math.min(5, pitch * 0.07 + (rows - 1) * 0.4) : 2
+    const rebound = rows ? Math.min(6, pitch * 0.083 + (rows - 1) * 0.45) : 2
     const delay = (i % 7) * columnDelay
     item.style.zIndex = move && !rows ? '3' : '2'
     const frames = [
@@ -79,7 +79,7 @@ function rain(board, f, ms) {
       { transform: 'translateY(1px) scale(1.07,.90)', offset: contact, easing: 'ease-out' },
       {
         transform: `translateY(-${rebound}px) scale(.98,1.04)`,
-        offset: 0.83,
+        offset: 0.81,
         easing: 'ease-in',
       },
       { transform: 'none' },
@@ -211,7 +211,7 @@ export async function sortScene(g, old, x, y, drag, { chime, knock }) {
     await timeline(ms - 8)
     if (!moving() || !board.isConnected) break
     board = paint(g, g.frames[j + 1])
-    const fall = Math.max(144, 200 - j * 12)
+    const fall = Math.max(162, 225 - j * 14)
     rain(board, f, fall)
     knock('wood', fall * contact + 3 * columnDelay)
     await timeline(fall + 6 * columnDelay)
