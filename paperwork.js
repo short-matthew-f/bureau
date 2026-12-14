@@ -322,6 +322,8 @@ export function shiftReport(s, t, oldDays, priority) {
     ['Lost time', t.gained],
   ]
   const lines = [
+    t.bought ? t.bought + ' station upgrades · ' + money(t.spent) : '',
+    t.signed ? 'Contract accepted by delegation' : '',
     ...t.finished.map(
       (i) => c.studies[i].name + ' proved · ' + (s.book.order === i ? 'in force' : 'filed'),
     ),

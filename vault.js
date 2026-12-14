@@ -110,7 +110,7 @@ async function write(h, expected, raw) {
   }
 }
 export async function sync(mode, s, validate, dialog, preview, toast) {
-  if (writing) return mode==='auto'?undefined:toast('Finishing the current copy.')
+  if (writing) return mode === 'auto' ? undefined : toast('Finishing the current copy.')
   if (mode === 'stop') {
     unlink()
     return show(s, validate, dialog)

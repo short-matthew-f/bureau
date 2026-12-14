@@ -1,3 +1,4 @@
+import * as orders from './orders.js'
 import * as personnel from './personnel.js'
 import * as service from './service.js'
 import * as c from './precedents.js'
@@ -110,6 +111,7 @@ export function fresh(now = Date.now()) {
   return {
     v: 1,
     personnel: personnel.file(),
+    orders: orders.fresh(),
     taps: 0,
     book: c.book(),
     service: service.state(),
@@ -290,6 +292,7 @@ function credit(s, o, r, n, dt = 0, offline = false) {
   if (o === s.desk && s.personnel) {
     personnel.track(s, goal(s), target(s), n, n * r.ratio, dt, offline)
     s.personnel.fees += r.fee * n
+    if (s.orders.rules[1]) s.orders.held = Math.min(o.cash, s.orders.held) + 0.3 * r.fee * n
   }
   o.done += n
   o.cash += r.fee * n
@@ -330,6 +333,7 @@ export function draft(s) {
   return {
     ...s,
     personnel: structuredClone(s.personnel),
+    orders: { ...s.orders, rules: [...s.orders.rules] },
     service: structuredClone(s.service),
     book: structuredClone(s.book),
     desk: { ...s.desk, l: [...s.desk.l] },
@@ -378,6 +382,39 @@ export function stamp(s) {
   credit(s, s.desk, r, n)
   return { n, pay: r.fee * n }
 }
+function delegate(s) {
+  const a = s.orders,
+    [smart, reserve, solar, contracts] = orders.eligible(s)
+  if (!s.job && contracts && a.types) {
+    const id = offers(s).find((id) => a.types & (1 << jobs[id][2]))
+    if (id !== undefined && sign(s, id)) a.signed++
+  }
+  const align = solar && a.rules[2] && s.post === 5 && !s.service.patents[5]
+  const buy = smart && a.rules[0]
+  if ((!buy && !align) || ready(s)) return
+  const o = s.desk,
+    funds = Math.max(0, o.cash - (reserve && a.rules[1] ? a.held : 0))
+  if (funds < 1) return
+  const initial = rates(s).speed
+  let p
+  if (align) {
+    const next = { ...o, l: [...o.l], cash: funds }
+    const top = Math.max(...o.l)
+    for (let i = 0; i < 400; i++) {
+      const low = Math.min(...next.l)
+      if ((!buy && top - low <= 1) || low >= 150) break
+      let k = next.l.indexOf(low)
+      if (!upgrade(s, next, k)) break
+      if (Math.max(...next.l) - Math.min(...next.l) <= 1)
+        p = { levels: [...next.l], rate: rates(s, next).speed, cost: funds - next.cash }
+    }
+  } else p = plan(s, 'desk', funds / o.cash)
+  if (!p || p.rate < initial * 1.05 || p.cost > funds + 1e-6) return
+  a.spent += p.cost
+  a.bought += p.levels.reduce((n, x, i) => n + x - o.l[i], 0)
+  o.l = p.levels
+  o.cash = Math.max(0, o.cash - p.cost)
+}
 export function tick(s, now = Date.now()) {
   const elapsed = Math.max(0, (now - s.at) / 1000)
   const dt = Math.min(limit(s), elapsed)
@@ -393,10 +430,29 @@ export function tick(s, now = Date.now()) {
       : 0
   s.bank += gained
   service.shift(s, dt)
-  if (s.job) work(s, s.job, dt)
-  const b = s.book
-  const before = [b.bypass, b.packed, ...b.files]
-  const earned = work(s, s.desk, dt, true, elapsed >= 60)
+  const b = s.book,
+    a = s.orders,
+    before = [b.bypass, b.packed, ...b.files]
+  const earned = { n: 0, pay: 0, service: 0 }
+  const spent = a.spent,
+    signed = a.signed,
+    bought = a.bought,
+    auto = orders.active(s)
+  let left = dt
+  while (left > 0) {
+    const step = auto ? Math.min(left, orders.period - a.elapsed) : left
+    if (s.job) work(s, s.job, step)
+    const r = work(s, s.desk, step, true, elapsed >= 60)
+    for (const k of ['n', 'pay', 'service']) earned[k] += r[k]
+    left -= step
+    if (auto) {
+      a.elapsed += step
+      if (a.elapsed >= orders.period - 1e-8) {
+        a.elapsed = 0
+        delegate(s)
+      }
+    }
+  }
   if (elapsed >= 60) s.personnel.away += dt
   personnel.sample(s, rates(s).speed)
   return {
@@ -405,6 +461,9 @@ export function tick(s, now = Date.now()) {
     gained,
     ink,
     ...earned,
+    spent: a.spent - spent,
+    signed: a.signed - signed,
+    bought: a.bought - bought,
     bypass: b.bypass - before[0],
     packed: b.packed - before[1],
     finished: [0, 1].filter((i) => c.known(b, i) && before[2 + i] !== b.files[i]),
@@ -422,6 +481,7 @@ function transfer(s, bonus = 0) {
   if (s.service.patents[1]) s.desk.l.fill(5)
   s.service.field = service.field(s.service.patents[7])
   s.desk.cash = (s.desk.cash + 250 * s.perks[1]) * (1 + specialty(s, 7)) + bonus
+  s.orders.held = s.orders.rules[1] ? s.desk.cash * 0.3 : 0
   c.chapter(s)
 }
 export function promote(s) {
@@ -462,6 +522,7 @@ export function research(s, i, perm) {
     r = perm ? s.perks : s.research
   if (source[k] < cost || r[i] >= 10) return false
   source[k] -= cost
+  if (!perm) s.orders.held = Math.max(0, s.orders.held - cost)
   r[i]++
   return true
 }

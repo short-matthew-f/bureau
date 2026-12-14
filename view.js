@@ -1,3 +1,4 @@
+import { active as delegated } from './orders.js'
 import { unread } from './personnel.js'
 import * as paperwork from './paperwork.js'
 import * as exhibits from './exhibits.js'
@@ -159,7 +160,7 @@ export function contracts(s) {
  ${btn('withdraw', 'Withdraw', 'link')}</section>${operations(s, o, 'j')}${feature(s)}</div>`
 }
 export function researchView(s) {
-  return `<div class="booklinks">${btn('file-archive', icon('book-open') + 'Casebook · ' + s.book.best.reduce((a, n) => a + n, 0) + '/23', 'sub')}${btn('file-benefits', icon('medal') + 'Permanent abilities', 'sub')}</div><div class="research">${[
+  return `${btn('orders', icon('workflow', 18) + ' Delegation <b>' + (delegated(s) ? 'On' : 'Off') + '</b>', 'sub wide spread delegation')}<div class="booklinks">${btn('file-archive', icon('book-open') + 'Casebook · ' + s.book.best.reduce((a, n) => a + n, 0) + '/23', 'sub')}${btn('file-benefits', icon('medal') + 'Permanent abilities', 'sub')}</div><div class="research">${[
     false,
     true,
   ]

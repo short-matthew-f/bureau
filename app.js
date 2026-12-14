@@ -1,3 +1,4 @@
+import * as orders from './orders.js'
 import * as personnel from './personnel.js'
 import * as vault from './vault.js'
 import * as records from './records.js'
@@ -63,6 +64,8 @@ function signature() {
   const b = s.book
   return [
     b.order,
+    s.orders.bought,
+    s.orders.signed,
     ...b.files.map((_, i) => c.known(b, i)),
     m.rates(s).automated,
     m.ready(s),
@@ -114,6 +117,7 @@ function validate(raw) {
   c.restore(d)
   restoreService(d)
   personnel.restore(d)
+  orders.restore(d)
   if (d.job?.id === 6 && !(typeof d.job.links === 'number' && d.job.links >= 0)) throw Error()
   d.stars ??= d.wins.map((n) => Array(Math.min(n, 120)).fill(1))
   d.postal ??= postOffice()
@@ -237,7 +241,8 @@ function dialog(title, body, tag = 'Bureau notice') {
   if (!modal.open) modal.showModal()
   modal.scrollTop = 0
 }
-dialog.active = () => modal.open && ['Save protection','Review records'].includes($('#modal-title').textContent)
+dialog.active = () =>
+  modal.open && ['Save protection', 'Review records'].includes($('#modal-title').textContent)
 function reviewCopy(incoming, linked = false) {
   preview = incoming
   vault.compare(s, incoming, linked, dialog)
@@ -694,6 +699,14 @@ function action(code) {
     return
   }
   if (!['sound', 'toggle', 'stamp', 'upgrade', 'study', 'fund', 'advance'].includes(a)) chime(365)
+  if (a === 'orders') {
+    const top = modal.open ? modal.scrollTop : 0
+    orders.handle(s, v, w, dialog)
+    modal.scrollTop = top
+    render()
+    save()
+    return
+  }
   if (a === 'records') {
     records.show(s, v, w, dialog)
     document.body.dataset.ink = s.personnel.ink
@@ -1004,7 +1017,7 @@ function action(code) {
   }
   if (a === 'plan') {
     const o = s[v]
-    budget = [0.5, 1].map((share) => m.plan(s, v, share))
+    budget = [0.5, 1].map((share) => ({ ...m.plan(s, v, share), base: o.l.join() }))
     dialog(
       'Bulk upgrades',
       `<p>Prioritize affordable upgrades with the biggest increase in returns per dollar. Keep any unspent funds.</p>` +
@@ -1023,6 +1036,10 @@ function action(code) {
   if (a === 'fund') {
     const o = s[w],
       p = budget[i]
+    if (o.l.join() !== p.base) {
+      toast('Equipment changed. Review the new estimate.')
+      return action('plan-' + w)
+    }
     if (o.cash >= p.cost) {
       o.cash -= p.cost
       o.l = p.levels
@@ -1055,6 +1072,7 @@ function action(code) {
   if (a === 'quit') {
     modal.close()
     s.job = null
+    s.orders.types = 0
     render()
   }
   if (a === 'promote' || a === 'career') {
