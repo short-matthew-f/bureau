@@ -174,9 +174,15 @@ function forge(g, old, fx, tiles, dir, { knock, chime }) {
   }
   animate(
     cells[fx.fresh],
-    [{ opacity: 0, scale: '.56' }, { opacity: 1, scale: '1.04', offset: 0.8 }, { scale: '1' }],
-    144,
+    [
+      { opacity: 0, scale: '.56' },
+      { opacity: 1, scale: '1.065', offset: 0.68 },
+      { scale: '.985', offset: 0.87 },
+      { scale: '1' },
+    ],
+    172,
     ms,
+    'linear',
   )
 }
 function connect(g, old, act, x, { knock, chime }) {
@@ -458,9 +464,10 @@ export function afterMove(g, old, act, x, y, drag, fx, tiles, sound) {
               el,
               [
                 { translate: '0 9px', opacity: 0 },
+                { translate: '0 -2px', opacity: 1, offset: 0.69 },
                 { translate: '0 0', opacity: 1 },
               ],
-              156,
+              184,
               40 * i,
             ),
           )
