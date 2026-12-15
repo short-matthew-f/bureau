@@ -896,7 +896,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
   function focusPoint(i, plans = false) {
     if (i < 0) {
       const { l, r, b, u } = bounds()
-      return { x: (l + r) / 2, y: (b + u) / 2 - 18 / fit, z: fit }
+      return { x: (l + r) / 2, y: (b + u) / 2 - (m.visible(s, 6) ? 32 : 18) / fit, z: fit }
     }
     const [x, y] = zones[i]
     return { x, y: y + (plans ? 103 : 12), z: plans ? planZoom : home }
