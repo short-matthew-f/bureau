@@ -186,8 +186,6 @@ export function district(
       'Records',
     )
     $('goal').textContent = '↗ ' + p.title
-    $('cases').hidden = false
-    $('cases').textContent = 'Cases'
     $('office').textContent = 'Superintendent · ' + (s.career + 1)
   }
   const delivered = (i) => '<span data-town="' + i + '"></span> / ' + fmt(c.quota(s, i), 0)

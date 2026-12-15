@@ -220,6 +220,9 @@ export function fresh(at = Date.now()) {
     read: 0,
     motion: true,
     sound: true,
+    seenCases: 0,
+    announcedCases: 0,
+    nudges: 0,
     wins: Array(10).fill(0),
     games: Array(10).fill(null),
     stars: Array.from({ length: 10 }, () => []),
@@ -295,6 +298,11 @@ export function restore(raw) {
     throw Error('Invalid blueprint')
   life.sync(s)
   if (!files.valid(s.registry)) throw Error('Invalid cabinet')
+  // Older careers have no inbox. Treat any game already started as seen.
+  if (!int(s.seenCases))
+    s.seenCases = s.games.reduce((mask, g, i) => (g || s.wins[i] ? mask | (1 << i) : mask), 0)
+  if (!int(s.announcedCases)) s.announcedCases = s.seenCases
+  if (!int(s.nudges)) s.nudges = 0
   return s
 }
 export const due = (s) => s.auto < 3 && s.n === project(s).at

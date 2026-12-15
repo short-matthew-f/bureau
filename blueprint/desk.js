@@ -17,6 +17,7 @@ import { drafting } from './drafts.js'
 import { makeMap } from './map.js'
 import { property, drawItem } from './property.js'
 import { departments } from './departments.js'
+import { notices, caseButton, caseList, gameHint } from './notices.js'
 import { games } from '../cases.js'
 import { icon, fmt, money, time, pad } from '../ui.js'
 import { audio, moving, animate } from '../motion.js'
@@ -155,6 +156,7 @@ const cases = departments(s, {
     if (m.active(s) && !s.book.region) map.fly(area, tree, true)
   },
 })
+const alerts = notices(s, $('notice'), save)
 const charterUI = office(s, {
   dialog,
   button,
@@ -199,7 +201,8 @@ function advance() {
   if (m.active(s)) $('meters').style.setProperty('--returned', s.part * 100 + '%')
   if (!cases.playing && r.backlog && r.elapsed < 4)
     toast('Margaret · We’ve mechanized the backlog.')
-  if (!cases.playing && r.found && r.elapsed < 4) toast('Unusual property returned · Fee collected')
+  if (!cases.playing && !alerts.active && r.found && r.elapsed < 4)
+    toast('Unusual property returned · Fee collected')
   if (
     !s.book.region &&
     r.n > 0 &&
@@ -214,7 +217,7 @@ function advance() {
   }
   if (r.discovery) {
     sound.chime(880)
-    toast('Research complete. The ruling is now in force.')
+    if (s.access[4] || m.fitted(s, 4, 1)) toast('Research complete. The ruling is now in force.')
   }
   return r
 }
@@ -433,8 +436,6 @@ function nav() {
       )
       .join('')
   }
-  $('cases').hidden = !m.caseGates.some((_, i) => m.department(s, i))
-  $('cases').innerHTML = icon('folders', 16) + ' Cases'
   $('goal').innerHTML = icon('arrow-up-right', 17) + m.priority(s).title
   $('plate').innerHTML =
     area < 0
@@ -511,7 +512,7 @@ function branch() {
       ? id === 1 && pick === 0 && !tier && next.tight === 2
         ? 'Mail can’t keep up. Add a second chute or switch to the scanner for free.'
         : desc
-      : desc + extra,
+      : desc + extra + (tier ? '' : gameHint(s, id)),
     label,
     alt,
     current ? '' : delta,
@@ -662,6 +663,8 @@ function render() {
   $('places').hidden = !auto
   $('zoom').hidden = !auto
   $('footer').hidden = due || (!auto && !s.n)
+  caseButton(s, $('cases'))
+  alerts.refresh()
   $('career').hidden = !auto
   $('career').classList.toggle('new', s.book.found.length > s.book.display.length)
   $('works').classList.toggle('regional', !!s.book.region)
@@ -669,7 +672,6 @@ function render() {
   $('plan').hidden = !!s.book.region
   if (s.book.region) return regionUI.paint()
   if (!auto) {
-    $('cases').hidden = true
     if (!due) {
       manual()
       return
@@ -807,7 +809,7 @@ function file() {
           'Your first return line',
           '<p>Four returns a minute. A second shift joins after four more returns. Watch the mail chute. Work continues for up to 12 hours away.</p><p>At ' +
             m.gate(s, 30) +
-            ' returns, choose a new press fitting. Stamp a few parcels yourself or leave the office running.</p><p>The gold Charter tab marks a Museum find. Display it to give every future office a head start.</p>' +
+            ' returns, choose a new press fitting. Then fit Mail to unlock your first two games. Check Cases for the steps.</p><p>The gold Charter tab marks a Museum find. Display it to give every future office a head start.</p>' +
             button('close', 'See the line', true),
           'Margaret · Accounting',
         )
@@ -833,6 +835,7 @@ function action(other) {
   if (area === -1) return other ? rates() : priority()
   if (tree) {
     if (other) return shownTier() ? toggleTier() : focus(area)
+    const opensGames = !tier && gameHint(s, area)
     if (!m.fit(s, area, tier, pick)) return
     sound.knock('metal')
     sound.chime(659, 130)
@@ -851,7 +854,7 @@ function action(other) {
           button('close', 'File receipt', true),
         'Historical returns',
       )
-    } else toast(tip)
+    } else if (study || !opensGames) toast(tip)
     return
   }
   const train = area === 3 && m.train(s),
@@ -1090,25 +1093,16 @@ function retirement() {
   charterUI.review()
 }
 function directory() {
+  const n = games.filter((_, i) => m.department(s, i)).length
   dialog(
-    'Departments',
+    'Case files',
     '<p class="fine">First wins pay ' +
       Math.round(m.caseSeconds(s)) +
-      ' seconds of returns and a permanent +0.5% of base speed. Play any unlocked department.</p>' +
-      games
-        .map(([name, , kind], i) =>
-          m.department(s, i)
-            ? button(
-                'game',
-                name + '<small>' + kind + ' · Level ' + (s.wins[i] + 1) + '</small>',
-                false,
-                i,
-              )
-            : '',
-        )
-        .join(''),
-    'Case files',
+      ' seconds of returns and a permanent +0.5% of base speed.</p>' +
+      caseList(s, button),
+    n + ' / ' + games.length + ' games open',
   )
+  caseButton(s, $('cases'))
 }
 function settings() {
   const status = broken
@@ -1140,6 +1134,12 @@ function settings() {
 function doAction(cmd, id) {
   if (hold || (cases.playing && cmd !== 'close')) return
   advance()
+  if (cmd === 'notice') {
+    if (!alerts.active) return
+    cmd = alerts.active.cmd
+    id = alerts.active.id
+  }
+  alerts.visit(cmd, id)
   if (cmd !== 'primary' && s.sound) sound.chime(390)
   if (charterUI.act(cmd, id)) return
   if (regionUI.act(cmd, id)) {
@@ -1359,6 +1359,7 @@ setInterval(() => {
   if (document.hidden || hold || superseded) return
   const r = advance()
   if (!cases.playing && m.active(s)) {
+    if (!modal.open) alerts.tick()
     if (runningDialog()) updateRegistry()
     if (modal.open) charterUI.update()
     if (modal.open && $('methodFunds')) {

@@ -1060,3 +1060,100 @@ body:not(.inCase) dialog button:disabled {
   border-color: #cdc9bd;
   opacity: 1;
 }
+
+/* Replace only the office name while a notice is active. Keep the count and settings in place. */
+#mast.notifying > img,
+#mast.notifying > div:not(#count) {
+  display: none;
+}
+#works #notice {
+  background: var(--gold);
+  color: var(--navy);
+  min-width: 0;
+  flex: 1;
+  max-width: 340px;
+  padding: 3px 8px;
+  justify-content: space-between;
+  line-height: 1.25;
+  text-align: left;
+}
+#notice span,
+#notice small {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#notice small {
+  text-transform: none;
+  font-family: DM, Arial, sans-serif;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+#notice svg,
+.case-locked svg {
+  flex: none;
+}
+#works #cases.new {
+  background: var(--gold);
+  color: var(--navy);
+}
+#cases b,
+.case-new {
+  background: #103758;
+  color: #fffaf0;
+  line-height: 19px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 12px;
+}
+.case-new {
+  display: inline-block;
+  margin-right: 6px;
+  background: #ffcb5c;
+  color: #092943;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font: 700 12px/19px Mono;
+}
+.case-title {
+  display: block;
+  text-align: left;
+  line-height: 1.3;
+}
+.case-title small {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+  font-weight: 500;
+}
+.case-locked {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  padding: 10px;
+  gap: 6px;
+  border-bottom: 1px solid #abb9b2;
+}
+.case-more summary {
+  cursor: pointer;
+  color: #154c70;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 14px 0;
+}
+@media (max-width: 375px) {
+  #works #notice {
+    padding-inline: 5px;
+    gap: 2px;
+  }
+  #works #notice small {
+    font-size: 11px;
+  }
+  #works #footer button {
+    padding-inline: 6px;
+  }
+}
