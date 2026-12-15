@@ -661,9 +661,11 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function dimensions() {
     const { l, r, u, b } = bounds()
-    fit = Math.min((w - 20) / (r - l), (h - 82) / (b - u))
-    home = Math.min(w / 412, (h - 46) / 373, 1.55)
-    planZoom = Math.min((w - 18) / 448, (h - 112) / 462, 1)
+    // Avoid zero or negative camera scales during a transient viewport resize.
+    const height = Math.max(150, h)
+    fit = Math.min(Math.max(1, w - 20) / (r - l), (height - 82) / (b - u))
+    home = Math.min(w / 412, (height - 46) / 373, 1.55)
+    planZoom = Math.min(Math.max(1, w - 18) / 448, (height - 112) / 462, 1)
   }
   function drawGrid() {
     const x = cam.x - w / (2 * cam.z),
@@ -738,9 +740,10 @@ export function makeMap(s, cv, onFocus, onBuild) {
     const base = index ? m.trees[i][0][s.fits[i][0]][0] : labels[i]
     const one = !m.active(s)
     const detail = focus && !trip && z >= planZoom * 0.85
+    // Labels and the touch targets stay full size when the machinery scales down.
     const center = detail ? 178 : 206,
-      split = detail ? 246 : 261,
-      to = detail ? 313 : 317
+      to = detail ? Math.max(313, center + 49 / z) : 317,
+      split = detail ? (center + to) / 2 - 8 / z : 261
     const free = !m.fitted(s, i, index) && !m.requirement(s, i, index)
     const available =
       (free && s.cash >= m.cashFor(i, index, s)) ||
@@ -856,6 +859,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
           return
         }
         drawRoom(i)
+        if (tree && i !== view && h < 300 && !trip) return
         const compact = cam.z < home * 0.75 || view === -1
         if (compact && (!tree || i !== view))
           marker(

@@ -1,3 +1,27 @@
+/* Fit the game inside the visible viewport, including the phone's safe areas.
+   Menus scroll independently, and map gestures stay on the drawing. */
+html,
+body {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html {
+  background: #092943;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+}
+dialog {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: calc(100dvh - 2 * max(10px, env(safe-area-inset-top), env(safe-area-inset-bottom)));
+  max-width: calc(100vw - 2 * max(8px, env(safe-area-inset-left), env(safe-area-inset-right)));
+}
 body:not(.inCase) {
   --navy: #092943;
   --blue: #10436f;
@@ -22,7 +46,22 @@ body:not(.inCase) {
     Arial,
     sans-serif;
   box-shadow: 0 2px 20px #00152559;
-  min-height: min(100svh, 590px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#works > * {
+  flex: none;
+  min-width: 0;
+}
+#manual,
+#sheet {
+  flex: 1 0 0;
+  min-height: min(190px, 34dvh);
+}
+#manual {
+  display: flex;
+  flex-direction: column;
 }
 #works button {
   min-height: 44px;
@@ -137,7 +176,9 @@ body:not(.inCase) {
 }
 #illustration {
   position: relative;
-  height: clamp(187px, calc(100svh - 427px), 390px);
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 #object {
   position: absolute;
@@ -200,7 +241,9 @@ body:not(.inCase) {
 #plan {
   display: block;
   width: 100%;
-  height: clamp(382px, calc(100svh - 404px), 534px);
+  position: absolute;
+  inset: 0;
+  height: 100%;
   user-select: none;
   touch-action: none;
   cursor: grab;
@@ -290,6 +333,10 @@ body:not(.inCase) {
   color: var(--gold);
 }
 #slip {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
   padding: 13px 16px 15px;
   background: var(--paper);
 }
@@ -301,7 +348,20 @@ body:not(.inCase) {
   margin: 4px 0 6px;
 }
 #copy {
-  min-height: 38px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@media (orientation: portrait) and (min-height: 711px) {
+  #copy {
+    min-height: 38px;
+  }
+  #works:not(.line) #copy {
+    min-height: 57px;
+  }
+}
+#slip > :not(#copy) {
+  flex: none;
 }
 #estimate {
   display: flex;
@@ -435,7 +495,7 @@ body:not(.inCase) #toast {
   #works {
     display: grid;
     grid-template-columns: minmax(0, 1.7fr) minmax(235px, 1fr);
-    grid-template-rows: auto auto 1fr auto auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
     max-width: 1160px;
   }
   #mast {
@@ -445,11 +505,12 @@ body:not(.inCase) #toast {
   #sheet,
   #manual {
     grid-column: 1;
-    grid-row: 2/5;
+    grid-row: 2/4;
+    min-height: 0;
   }
   #places {
     grid-column: 1;
-    grid-row: 5;
+    grid-row: 4;
   }
   #meters {
     grid-column: 2;
@@ -460,29 +521,16 @@ body:not(.inCase) #toast {
     grid-column: 2;
     grid-row: 3;
     align-self: center;
+    max-height: 100%;
   }
   #footer {
     grid-column: 2;
-    grid-row: 4/6;
+    grid-row: 4;
     flex-wrap: wrap;
   }
-  #manual {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  #illustration {
-    height: auto;
-    min-height: 174px;
-    flex: 1;
-  }
-  #sheet {
-    min-height: clamp(400px, calc(100svh - 120px), 720px);
-  }
-  #plan {
-    position: absolute;
-    inset: 0;
-    height: 100%;
+  #manual,
+  #works:not(.line) #sheet {
+    grid-row: 2/-1;
   }
   #places button {
     flex-direction: column;
@@ -505,18 +553,14 @@ body:not(.inCase) #toast {
 }
 @media (orientation: landscape) and (max-height: 540px) {
   #works {
-    min-height: 0;
-    grid-template-rows: 42px auto 1fr auto auto;
+    grid-template-rows: 44px auto minmax(0, 1fr) auto;
   }
   #mast {
-    padding: 3px 9px;
+    padding: 0 9px;
   }
   #mast .code,
   #mast img {
     display: none;
-  }
-  #sheet {
-    min-height: 255px;
   }
   #manual {
     padding: 6px 12px;
@@ -599,10 +643,6 @@ body:not(.inCase) #toast {
   }
 }
 /* The sheet on the manual desk doubles as the operator's working drawing. */
-#illustration {
-  height: clamp(130px, calc(100svh - 515px), 378px);
-  overflow: hidden;
-}
 #flow > div {
   padding: 5px 1px 9px;
   gap: 1px;
@@ -744,20 +784,8 @@ body:not(.inCase) #toast {
   white-space: nowrap;
 }
 @media (max-width: 729px) and (orientation: portrait) {
-  #works:not(.line) #copy {
-    min-height: 57px;
-  }
   #works:not(.line) #buttons #primary {
     font-size: 15px !important;
-  }
-  #works:not(.line) #plan {
-    height: clamp(260px, calc(100svh - 290px), 534px);
-  }
-}
-@media (min-width: 730px), (orientation: landscape) and (min-width: 540px) and (max-height: 540px) {
-  #illustration {
-    height: auto;
-    min-height: 136px;
   }
 }
 @media (max-height: 700px) {
@@ -786,9 +814,6 @@ body:not(.inCase) #toast {
   #flow .diagram {
     width: 45%;
     height: 39px;
-  }
-  #illustration {
-    min-height: 108px;
   }
   #works:not(.line) #primary {
     font-size: 14px !important;
@@ -878,15 +903,51 @@ body:not(.inCase) #toast {
 #lever:active {
   cursor: grabbing;
 }
-@media (orientation: landscape) and (max-height: 540px) and (min-width: 540px) {
-  #works {
-    min-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+@media (max-height: 710px) {
+  #mast,
+  #meters {
+    padding-block: 1px;
   }
-  #manual {
-    grid-row: 2/6;
+  #slip {
+    padding: 6px 10px 9px;
+  }
+  #heading {
+    font-size: 22px;
+    margin: 2px 0 3px;
+  }
+  #copy {
+    font-size: 13px;
+  }
+  #estimate {
+    padding: 4px;
+    margin-top: 4px;
+  }
+  #buttons {
+    margin-top: 6px;
   }
 }
-
+@media (orientation: landscape) and (max-height: 540px) {
+  #meters,
+  #buttons,
+  #footer {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  #meters {
+    padding-inline: 6px;
+  }
+  #buttons button,
+  #plans {
+    padding: 5px;
+  }
+  #works #footer button {
+    padding-inline: 5px;
+  }
+  #places:has(button:nth-child(8)) button {
+    flex-basis: auto;
+    font-size: 10px;
+  }
+}
 #works #lineStatus {
   position: absolute;
   left: 9px;

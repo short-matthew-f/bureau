@@ -264,7 +264,9 @@ body:not(.inCase) dialog .order {
   }
 }
 #district {
-  height: clamp(360px, calc(100svh - 399px), 580px);
+  position: absolute;
+  inset: 0;
+  height: 100%;
   touch-action: none;
   overflow: hidden;
 }
@@ -319,13 +321,6 @@ body:not(.inCase) dialog .order {
 }
 #works.regional #places button {
   font-size: 13px;
-}
-@media (min-width: 730px), (orientation: landscape) and (min-width: 540px) and (max-height: 540px) {
-  #district {
-    position: absolute;
-    inset: 0;
-    height: 100%;
-  }
 }
 @media (max-width: 360px) {
   .charterTree .step {
