@@ -147,7 +147,16 @@ function dialog(title, body, tag = 'Municipal office') {
 const button = (cmd, title, main = false, id = '') =>
   `<button class="${main ? 'primary' : 'sub'} wide spread" data-do="${cmd}" data-id="${id}">${title}${icon('chevron-right', 16)}</button>`
 const row = (a, b) => `<div class="planline"><span>${a}</span><b>${b}</b></div>`
-const map = makeMap(s, $('plan'), (i, plans, instant, pan) => focus(i, plans, instant, pan), file)
+function lockedStation(i) {
+  const reason =
+    i === 3
+      ? 'Reach ' + m.gate(s, 60) + ' returns to open the railway.'
+      : i === 4
+        ? 'Fit the railway and at least two of the first three machines to open the lab.'
+        : 'Fit the lab, Index and Mail to open Historical Returns.'
+  toast(reason)
+}
+const map = makeMap(s, $('plan'), focus, file, lockedStation)
 const cases = departments(s, {
   save,
   sound,
@@ -156,7 +165,7 @@ const cases = departments(s, {
   tick: () => advance(),
   leave: () => {
     render()
-    if (m.active(s) && !s.book.region) map.fly(area, tree, true)
+    if (m.active(s) && !s.book.region && !map.exploring) map.fly(area, tree, true)
   },
 })
 const alerts = notices(s, $('notice'), save)
@@ -637,7 +646,7 @@ function detail() {
     slip(
       'Municipal works · ' + s.n + ' returned',
       'One connected office',
-      'Drag to explore, pinch to zoom or tap an area. Gold plans are ready to fund.',
+      'Drag to pan. Pinch to zoom. Tap a station.',
       icon('arrow-up-right', 18) + p.title,
       'Rates',
     )
@@ -1421,7 +1430,8 @@ document.addEventListener('click', (e) => {
 function wake() {
   const r = advance()
   if (!cases.playing) {
-    if (m.active(s) || m.due(s)) focus(m.due(s) ? s.auto : area, m.due(s) || tree, true)
+    if (m.active(s) && map.exploring) render()
+    else if (m.active(s) || m.due(s)) focus(m.due(s) ? s.auto : area, m.due(s) || tree, true)
     else render()
     if (r.elapsed >= 60 && m.active(s) && !modal.open) {
       dialog(

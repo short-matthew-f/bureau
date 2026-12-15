@@ -373,6 +373,7 @@ body:not(.inCase) {
   padding-right: 6px;
 }
 #works #nodes button {
+  touch-action: none;
   position: relative;
   pointer-events: auto;
   min-width: 0;

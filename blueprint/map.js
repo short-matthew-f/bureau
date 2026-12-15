@@ -1,16 +1,12 @@
 import { capacity } from './records.js'
 import * as m from './model.js'
-export function makeMap(s, cv, onFocus, onBuild) {
+export function makeMap(s, cv, onFocus, onBuild, onLocked) {
   const c = cv.getContext('2d')
-  const zones = [
-    [-605, 0],
-    [0, 0],
-    [605, 0],
-    [605, -604],
-    [0, -604],
-    [-605, -604],
-    [-605, 604],
-  ]
+  // The Press is the drawing origin. Every station, including Records, has a
+  // permanent slot so unlocking a department cannot move the sheet under a hand.
+  const spacing = 448
+  const zones = m.rooms.map((_, i) => [(i - 1) * spacing, 0])
+  const lastStation = () => zones.findLastIndex((_, i) => m.visible(s, i))
   const style = { details: true },
     nodes = document.querySelector('#nodes')
   const reduced = () => !s.motion || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -590,69 +586,36 @@ export function makeMap(s, cv, onFocus, onBuild) {
     c.restore()
   }
   function belts() {
-    if (m.visible(s, 1)) line('M-740 70H25', built(1))
-    if (m.visible(s, 2)) line('M0 70H710', built(2), outputFeed)
-    if (m.visible(s, 3)) line('M734 70H810V-534H605', built(3), outputFeed)
-    if (m.visible(s, 6)) line('M-716 70H-806V674H-694', true, outputFeed * 0.4)
-    if (m.visible(s, 4)) line('M530 -534H90', built(4))
-    if (m.visible(s, 5)) line('M-90 -534H-530', built(5))
-    if (s.pending && !m.visible(s, 5)) {
-      c.save()
-      c.globalAlpha *= 0.56
-      line('M-680 24H-790V-534H-695', false)
-      obj(-605, -604, () => {
-        c.setLineDash([12, 7])
-        wire('M-105 94V-14A105 105 0 0 1 105 -14V94M-114 94H114', light, 3)
-        dot(0, -14, 82, null, light, 3)
-        wire('M0 -75V-14L42 16', light, 4)
-        c.setLineDash([])
-        marker('1894', 0, 78, gold, 90)
+    const last = lastStation()
+    for (let i = 1; i <= last; i++) {
+      const left = zones[i - 1][0],
+        right = zones[i][0],
+        mid = (left + right) / 2
+      const running = built(i) && built(i - 1)
+      line(`M${left} 70H${right}`, running, i === 1 ? feed : outputFeed)
+      if (!m.active(s)) continue
+      obj(mid, 70, () => {
+        box(-12, -13, 24, 26, ink, null, 0, 2)
+        wire('M-4 -6l7 6l-7 6', running ? gold : light, 3)
       })
-      c.restore()
+      if (cam.z > 0.85 && visibleLabel(mid, 35, 50 * cam.z))
+        txt('TO ' + m.short[i].toUpperCase(), mid, 35, 12, light)
     }
     if (!m.active(s)) return
-    for (const [x, y, a] of [
-      [-387, 70, 0],
-      [-266, 70, 0],
-      [-190, 70, 0],
-      [175, 70, 0],
-      [303, 70, 0],
-      [430, 70, 0],
-      ...(m.visible(s, 3) ? [[810, -206, -1.57]] : []),
-    ]) {
-      obj(
-        x,
-        y,
-        () => {
-          box(-12, -13, 24, 26, ink, null, 0, 2)
-          wire('M-4 -6l7 6l-7 6', gold, 3)
-        },
-        a,
-      )
-    }
-    if (cam.z > 0.85 && visibleLabel(-320, 36, 42 * cam.z)) txt('TO PRESS', -320, 36, 13, light)
-    if (cam.z > 0.85 && visibleLabel(303, 36, 42 * cam.z)) txt('TO MAIL', 303, 36, 13, light)
-    parcel(-440 + (feed % 300), 43, false, 0.72)
+    parcel(-spacing + 128 + ((feed % 300) / 300) * (spacing - 248), 43, false, 0.72)
     if (!delivery) {
-      const [x, y] = point(0.12 + 0.76 * ((outputFeed % 600) / 600))
+      const [x, y] = point(0.18 + 0.64 * ((outputFeed % 600) / 600))
       parcel(x, y, true, 0.8)
     }
     if (m.visible(s, 6)) {
       const a = s.registry
-      if (a.slips && a.files < capacity(a)) parcel(-806, 140 + a.phase * 440, false, 0.64)
+      if (a.slips && a.files < capacity(a))
+        parcel(zones[6][0] - spacing + 127 + a.phase * (spacing - 254), 43, false, 0.64)
     }
   }
   function bounds() {
-    const visible = zones.filter((_, i) => m.visible(s, i))
-    if (s.pending && m.active(s)) visible.push(zones[5])
-    const xs = visible.map((p) => p[0]),
-      ys = visible.map((p) => p[1])
-    return {
-      l: Math.min(0, ...xs) - 274,
-      r: Math.max(0, ...xs) + 275,
-      u: Math.min(0, ...ys) - 197,
-      b: Math.max(...ys, 0) + 417,
-    }
+    const last = Math.max(1, lastStation())
+    return { l: -spacing * 1.5, r: zones[last][0] + spacing / 2, u: -223, b: 307 }
   }
   function dimensions() {
     const { l, r, u, b } = bounds()
@@ -728,6 +691,12 @@ export function makeMap(s, cv, onFocus, onBuild) {
     'Missing century',
   ]
   let showingNodes = false
+  const fittingReady = (i) =>
+    i < 6 &&
+    [0, 1].some(
+      (t) => !m.fitted(s, i, t) && !m.requirement(s, i, t) && s.cash >= m.cashFor(i, t, s),
+    )
+  const smallScale = () => cam.z * spacing < 145
   function chart(i, focus) {
     if (i === 6) {
       const a = s.registry
@@ -756,10 +725,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
     }
     const base = labels[i]
     const center = detail ? 178 : 206
-    const available = [0, 1].some(
-      (index) =>
-        !m.fitted(s, i, index) && !m.requirement(s, i, index) && s.cash >= m.cashFor(i, index, s),
-    )
+    const available = fittingReady(i)
     const accent = available || one ? gold : pale
     wire('M0 125V' + center, accent, 2)
     dot(0, 122, 5, ink, accent)
@@ -790,11 +756,52 @@ export function makeMap(s, cv, onFocus, onBuild) {
     wire('M0 210V263', gold, 2)
     marker('Install · $' + project.cost, 0, 280, gold)
   }
-  let recordsVisible = false
+  // Overview labels are measured in screen pixels. At phone width the whole
+  // column is a target, with a separate shortcut below it for the fittings.
+  function overviewStation(i, locked) {
+    drawRoom(i)
+    const z = cam.z,
+      width = spacing * z,
+      a = width / 2
+    const ready = !locked && fittingReady(i)
+    const col = locked ? grid : ready ? gold : pale
+    obj(
+      0,
+      0,
+      () => {
+        const top = -168 * z - (h < 214 ? 20 : 26)
+        const bottom = 149 * z + 28
+        wire(`M0 ${top + 10}V${-168 * z} M0 ${128 * z}V${bottom - 12}`, col, 1)
+        const text = (label, y, font, color) => {
+          c.font = font
+          c.fillStyle = color
+          c.textAlign = 'center'
+          c.textBaseline = 'middle'
+          c.fillText(label, 0, y, width - 5)
+        }
+        if (h > 164 + 420 * z) text(String(i + 1).padStart(2, '0'), top - 16, '11px Mono', col)
+        text(m.short[i], top, 'bold 15px Cond', white)
+        box(-a + 3, bottom - 12, width - 6, 24, ready ? gold : ink, col, 1, 2)
+        const status = locked
+          ? i === 5 && s.pending
+            ? '1894'
+            : 'Locked'
+          : i === 6
+            ? 'Files'
+            : ready
+              ? 'Ready'
+              : s.fits[i].filter((k) => k >= 0).length + '/2'
+        text(status, bottom + 1, 'bold 13px Cond', ready ? ink : col)
+      },
+      0,
+      1 / z,
+    )
+  }
+  let lastDrawn = -1
   function draw() {
     if (!w || !h || !placed || !cv.clientWidth) return
-    if (recordsVisible !== m.visible(s, 6)) {
-      recordsVisible = m.visible(s, 6)
+    if (lastDrawn !== lastStation()) {
+      lastDrawn = lastStation()
       dimensions()
       if (view === -1 && !trip && !manualView && !fingers.size) cam = focusPoint(-1)
     }
@@ -808,33 +815,13 @@ export function makeMap(s, cv, onFocus, onBuild) {
     c.scale(cam.z, cam.z)
     c.translate(-cam.x, -cam.y)
     drawGrid()
-    const diagram = tree && m.active(s) && !trip && cam.z >= planZoom * 0.85
+    const plans = tree && !(moved && fingers.size)
+    const diagram = plans && m.active(s) && !trip && cam.z >= planZoom * 0.85
     if (diagram) c.globalAlpha = 0.25
     belts()
     if (diagram) c.globalAlpha = 1
-    if (m.active(s)) {
-      if (!m.visible(s, 6) && m.rush(s)) {
-        c.save()
-        c.rotate(-0.05)
-        txt('FILE A COPY?', -574, 354, 18, gold)
-        wire('M-632 310Q-612 353 -660 383l16 -1M-660 383l1 -15', gold, 2)
-        c.restore()
-      }
-      if (m.visible(s, 6) && s.registry.level >= 2) {
-        obj(
-          -348,
-          548,
-          () => {
-            txt('Dated tomorrow?', 0, 0, 20, gold)
-            wire('M-85 14Q0 6 89 13', gold, 2)
-          },
-          -0.1,
-        )
-      }
-    }
     showingNodes = false
-    for (let i = 0; i < zones.length; i++) {
-      if (!m.visible(s, i)) continue
+    for (let i = 0; i <= lastDrawn; i++) {
       const [x, y] = zones[i]
       if (
         Math.abs(cam.x - x) > w / (cam.z * 2) + 250 ||
@@ -843,31 +830,44 @@ export function makeMap(s, cv, onFocus, onBuild) {
       )
         continue
       obj(x, y, () => {
-        if (cam.z < 0.145 && view === -1 && !trip) {
-          obj(0, 0, () => drawRoom(i), 0, 1.12)
-          marker(m.short[i], 0, -260, built(i) ? gold : light, 540 * cam.z)
+        if (diagram && i !== view) return
+        const locked = !m.visible(s, i)
+        if (locked) c.globalAlpha = 0.44
+        if (smallScale() && !diagram && m.active(s)) {
+          overviewStation(i, locked)
           return
         }
-        if (diagram && i !== view) return
+        if (locked) {
+          drawRoom(i)
+          marker(m.short[i] + ' · Locked', 0, -182, light, spacing * cam.z - 8)
+          marker(
+            i === 5 && s.pending ? '1894' : 'Future station',
+            0,
+            206,
+            light,
+            spacing * cam.z - 8,
+          )
+          return
+        }
         drawRoom(i)
-        if (tree && i !== view && h < 300 && !trip) return
+        if (plans && i !== view && h < 300 && !trip) return
         const compact = cam.z < home * 0.75 || view === -1
-        if (compact && (!tree || i !== view))
+        if (compact && (!plans || i !== view))
           marker(
             i + 1 + ' ' + (cam.z < 0.37 ? m.short[i] : m.rooms[i]),
             0,
-            cam.z < 0.3 ? -200 : -156,
+            -190 - 10 / cam.z,
             built(i) ? gold : light,
-            Math.max(58, 550 * cam.z),
+            spacing * cam.z - 8,
           )
-        chart(i, tree && i === view)
+        chart(i, plans && i === view)
       })
     }
     if (!diagram && m.active(s) && s.queue >= 0.999) {
       const n = Math.floor(s.queue + 1e-6)
       for (let j = 0; j < n; j++) {
         parcel(159 + j * 4, 39 - j * 16, true, 0.72)
-        parcel(605 + 127 + j * 4, 28 - j * 14, true, 0.66)
+        parcel(spacing + 127 + j * 4, 28 - j * 14, true, 0.66)
       }
       if (cam.z > 0.55) marker(n + '/' + m.tray, 165, -51, s.queue >= m.tray ? gold : light)
     }
@@ -891,7 +891,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
   function focusPoint(i, plans = false) {
     if (i < 0) {
       const { l, r, b, u } = bounds()
-      return { x: (l + r) / 2, y: (b + u) / 2 - (m.visible(s, 6) ? 32 : 18) / fit, z: fit }
+      return { x: (l + r) / 2, y: (b + u) / 2 - 23 / fit, z: fit }
     }
     const [x, y] = zones[i]
     if (plans && m.active(s))
@@ -907,34 +907,41 @@ export function makeMap(s, cv, onFocus, onBuild) {
     // A panel resize can leave the current zoom just outside the new limits.
     // Let the player move back into range without jumping on the next drag.
     cam.z = clamp(z, Math.min(cam.z, fit), Math.max(cam.z, home * 2.8))
-    cam.x = clamp(point.x - (p.x - w / 2) / cam.z, l + 150, r - 180)
-    cam.y = clamp(
-      point.y - (p.y - h / 2) / cam.z,
-      Math.min(cam.y, u + 130),
-      Math.max(cam.y, b - 76),
+    // Keep the end stations in reach at every zoom. When the whole strip is
+    // visible allow just a small margin for exploring toward either edge.
+    const inset = clamp((w / 2 - 40) / cam.z, spacing / 2, (r - l) / 2)
+    cam.x = clamp(
+      point.x - (p.x - w / 2) / cam.z,
+      Math.min(cam.x, l + inset),
+      Math.max(cam.x, r - inset),
     )
+    const top = Math.min(u + 100, -(h * 0.3) / cam.z),
+      bottom = Math.max(b - 70, (h * 0.3) / cam.z)
+    cam.y = clamp(point.y - (p.y - h / 2) / cam.z, Math.min(cam.y, top), Math.max(cam.y, bottom))
   }
   function hit(p) {
     if (!nodes.hidden && p.y >= h - chartHeight) return
     const a = world(p.x, p.y)
-    for (let i = 0; i < zones.length; i++) {
-      if (!m.visible(s, i) || (!nodes.hidden && view !== i)) continue
-      const [x, y] = zones[i]
-      if (
-        Math.abs(a.x - x) < Math.max(187, 35 / cam.z) &&
-        a.y - y > (view === -1 && cam.z < 0.3 ? -330 : -193) &&
-        a.y - y < (view === -1 && cam.z < 0.3 ? 264 : 371)
-      )
-        return { id: i, plans: a.y - y > 133 && !(view === -1 && cam.z < 0.145) }
+    const i = Math.round(a.x / spacing) + 1
+    if (!zones[i] || i > lastStation() || (!nodes.hidden && i !== view)) return
+    const overview = smallScale()
+    if (overview) {
+      const py = a.y * cam.z
+      if (py < -168 * cam.z - 55 || py > 149 * cam.z + 52) return
+      return { id: i, plans: i !== 6 && py > 149 * cam.z + 5 }
     }
+    if (
+      Math.abs(a.x - zones[i][0]) > spacing / 2 - 8 ||
+      a.y < -190 - 24 / cam.z ||
+      a.y > 289 + 12 / cam.z
+    )
+      return
+    return { id: i, plans: i !== 6 && a.y > 133 }
   }
   function nearest() {
     if (cam.z < fit * 1.13) return -1
-    const aim = tree ? planOffset / cam.z : 78
-    const dist = zones.map(([x, y], i) =>
-      m.visible(s, i) ? Math.hypot(cam.x - x, cam.y - y - aim) : Infinity,
-    )
-    return dist.indexOf(Math.min(...dist))
+    const i = Math.round(cam.x / spacing) + 1
+    return zones[i] && m.visible(s, i) ? i : -1
   }
   function queue() {
     if (!raf) raf = requestAnimationFrame(frame)
@@ -991,7 +998,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function point(v) {
     const a = clamp(v, 0, 1)
-    return [2 + 603 * a, 28 + 15 * Math.sin(Math.PI * a)]
+    return [2 + (spacing - 2) * a, 28 + 15 * Math.sin(Math.PI * a)]
   }
   function frame(now) {
     raf = 0
@@ -1032,7 +1039,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
         const p = point(journey),
           a = smooth(clamp((u - 460) / 850, 0, 1)),
           b = smooth(clamp((u - 2160) / 1040, 0, 1))
-        cam.x = mix(mix(0, p[0], a), 605, b)
+        cam.x = mix(mix(0, p[0], a), spacing, b)
         cam.y = mix(mix(12, p[1], a), 12, b)
         cam.z = home * (1 - 0.28 * a * (1 - b))
       }
@@ -1066,15 +1073,11 @@ export function makeMap(s, cv, onFocus, onBuild) {
     }
   }
   function panDone() {
+    // Only a deliberate tap enters a fitting. Never replace the drawing with a
+    // fixed panel based on the vertical offset of a pan or pinch.
     const i = nearest()
-    const threshold = tree ? Math.min(80, (0.8 * planOffset) / cam.z) : 80
-    const open = i >= 0 && i !== 6 && cam.y - zones[i][1] > threshold && cam.z >= planZoom * 0.85
-    if (i !== view || open !== tree) {
-      view = i
-      tree = open
-      onFocus(i, open, false, true)
-    }
-    draw()
+    if (i !== view || tree) onFocus(i, false, false, true)
+    else draw()
   }
   function zoom(p, factor) {
     release()
@@ -1085,7 +1088,9 @@ export function makeMap(s, cv, onFocus, onBuild) {
   const fingers = new Map()
   let startMove = null,
     moved = false,
-    double = null
+    double = null,
+    fromButton = false
+  const sheet = cv.parentElement
   const pos = (e) => {
     const r = cv.getBoundingClientRect()
     return { x: e.clientX - r.left, y: e.clientY - r.top }
@@ -1102,20 +1107,23 @@ export function makeMap(s, cv, onFocus, onBuild) {
     const p = touchBase()
     startMove = p && { p, point: world(p.x, p.y), z: cam.z }
   }
-  cv.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !m.active(s)) return
+  sheet.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !m.active(s) || (e.target !== cv && !nodes.contains(e.target))) return
     release()
-    if (!fingers.size) moved = false
-    else moved = true
-    cv.setPointerCapture(e.pointerId)
+    if (!fingers.size) {
+      moved = false
+      fromButton = nodes.contains(e.target)
+    } else moved = true
+    const target = e.target.closest('button') || cv
+    target.setPointerCapture(e.pointerId)
     lastTouch = performance.now()
     fingers.set(e.pointerId, pos(e))
     rebase()
     cv.classList.add('grab')
   })
-  cv.addEventListener('pointermove', (e) => {
+  sheet.addEventListener('pointermove', (e) => {
     if (!fingers.has(e.pointerId)) {
-      if (e.pointerType === 'mouse' && !delivery && !trip) {
+      if (e.target === cv && e.pointerType === 'mouse' && !delivery && !trip) {
         const index = hit(pos(e))
         cv.style.cursor = index ? 'pointer' : ''
       }
@@ -1124,7 +1132,8 @@ export function makeMap(s, cv, onFocus, onBuild) {
     lastTouch = performance.now()
     fingers.set(e.pointerId, pos(e))
     const p = touchBase()
-    if (!moved && distance(p, startMove.p) < 4) return
+    if (!moved && distance(p, startMove.p) < 6) return
+    if (e.target !== cv) cv.setPointerCapture(e.pointerId)
     moved = true
     double = null
     anchor(startMove.point, p, (startMove.z * p.d) / startMove.p.d)
@@ -1133,19 +1142,22 @@ export function makeMap(s, cv, onFocus, onBuild) {
     draw()
   })
   function endTouch(e) {
+    if (e.type === 'lostpointercapture' && e.target !== cv && cv.hasPointerCapture(e.pointerId))
+      return
     if (!fingers.delete(e.pointerId)) return
     if (fingers.size) {
       rebase()
       return
     }
     cv.classList.remove('grab')
-    if (!moved && e.type === 'pointerup') {
+    if (!moved && !fromButton && e.type === 'pointerup') {
       const p = pos(e),
         id = hit(p),
         now = performance.now()
       if (id && (id.id !== view || id.plans !== tree)) {
         double = null
-        onFocus(id.id, id.plans)
+        if (!m.visible(s, id.id)) onLocked(id.id)
+        else onFocus(id.id, id.plans)
         return
       }
       if (double && now - double.when < 350 && distance(double, p) < 30) {
@@ -1156,13 +1168,35 @@ export function makeMap(s, cv, onFocus, onBuild) {
     if (moved) panDone()
   }
   for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture'])
-    cv.addEventListener(evt, endTouch)
-  cv.addEventListener(
+    sheet.addEventListener(evt, endTouch)
+  // A fast finger swipe that starts on a button can be interpreted as a
+  // browser fling, consuming the next tap. This surface handles the move.
+  nodes.addEventListener(
+    'touchmove',
+    (e) => {
+      if (moved && e.cancelable) e.preventDefault()
+    },
+    { passive: false },
+  )
+  nodes.addEventListener(
+    'click',
+    (e) => {
+      if (moved && e.detail) e.stopPropagation()
+    },
+    true,
+  )
+  sheet.addEventListener(
     'wheel',
     (e) => {
-      if (!m.active(s)) return
+      if (!m.active(s) || s.book.region || fingers.size) return
       e.preventDefault()
-      zoom(pos(e), Math.exp(-clamp(e.deltaY, -120, 120) * 0.008))
+      if (e.ctrlKey || e.metaKey) return zoom(pos(e), Math.exp(-clamp(e.deltaY, -120, 120) * 0.008))
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
+      const dx = delta * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? w : 1)
+      if (!dx) return
+      release()
+      anchor({ x: cam.x + dx / cam.z, y: cam.y }, { x: w / 2, y: h / 2 }, cam.z)
+      panDone()
     },
     { passive: false },
   )
@@ -1191,6 +1225,9 @@ export function makeMap(s, cv, onFocus, onBuild) {
     scale(f) {
       if (!f) fly(view, tree)
       else zoom({ x: w / 2 - (tree ? planShift : 0), y: h / 2 - (tree ? planOffset : 0) }, f)
+    },
+    get exploring() {
+      return manualView && placed
     },
     get busy() {
       return (
