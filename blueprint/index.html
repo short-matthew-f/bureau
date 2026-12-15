@@ -5,7 +5,7 @@
     <base href="../" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#092943" />
-    <meta name="bureau-version" content="6.0-preview.1" />
+    <meta name="bureau-version" content="6.0-preview.2" />
     <title>The Blueprint · Bureau of Lost &amp; Found</title>
     <link rel="manifest" href="blueprint/manifest.webmanifest" />
     <link rel="icon" href="brand.svg" type="image/svg+xml" />
@@ -22,7 +22,10 @@
           <span class="code">Bureau of Lost &amp; Found</span
           ><strong id="office">Municipal Office</strong>
         </div>
-        <div id="count"><span class="code">Returned</span><b id="number">0</b></div>
+        <div id="count">
+          <span id="earned" aria-hidden="true"></span><span class="code">Returned</span
+          ><b id="number">0</b>
+        </div>
         <button data-do="settings" aria-label="Settings" id="prefs"></button>
       </div>
       <div id="meters" hidden>
@@ -31,11 +34,21 @@
       </div>
       <div id="manual" class="blue">
         <div class="spread code"><span id="serial"></span><span>Fig. M–01</span></div>
-        <div id="illustration">
+        <div id="illustration" data-do="object">
+          <span id="lever" hidden aria-hidden="true"><i></i></span>
+          <div id="tool" hidden></div>
+          <div id="ram" hidden><i></i></div>
+          <div id="sidetrack" hidden aria-hidden="true"><span>1894</span></div>
           <canvas id="object" role="img" aria-label="Item on the desk"></canvas
           ><span id="seal" hidden>Approved</span>
         </div>
         <div id="flow"></div>
+        <div id="progress">
+          <div class="spread">
+            <strong id="next"></strong><span class="code" id="remaining"></span>
+          </div>
+          <progress id="meter" aria-labelledby="next"></progress>
+        </div>
       </div>
       <div id="sheet" hidden>
         <canvas

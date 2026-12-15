@@ -11,29 +11,71 @@ export const rooms = [
   'Historical returns',
 ]
 export const short = ['Index', 'Press', 'Mail', 'Railway', 'Lab', 'History']
+// Each project finishes one tool or delegates one of the three manual jobs.
 export const intro = [
-  [
-    3,
-    3,
-    'Matching tags',
-    'We keep looking up the same people.',
-    'Tag each claim. The index will identify every owner from now on.',
-  ],
-  [
-    6,
-    3,
-    'Stamping clerk',
-    'One stamp. Two hands.',
-    'Hire a clerk to stamp every matched claim. You handle dispatch.',
-  ],
-  [
-    10,
-    4,
-    'Mail chute',
-    'The outbox is full.',
-    'Finish the line. The office will return four items a minute, even while you’re away.',
-  ],
+  {
+    at: 6,
+    cost: 6,
+    station: 1,
+    name: 'Hand stamp',
+    title: 'Six forms. Six signatures.',
+    copy: 'Accounting has authorized a rubber copy of your signature. One firm stamp will do.',
+  },
+  {
+    at: 12,
+    cost: 6,
+    station: 0,
+    name: 'Matching tags',
+    title: 'The same names keep turning up.',
+    copy: 'Fit the index with matching tags. It will find the owner of every item. You stamp and dispatch.',
+  },
+  {
+    at: 20,
+    cost: 8,
+    station: 1,
+    name: 'Triplicate plate',
+    title: 'Three claims. One stroke.',
+    copy: 'Fit a wider plate to the piston and stamp three claims at once. Dispatch the whole stack together.',
+  },
+  {
+    at: 35,
+    cost: 15,
+    station: 1,
+    name: 'Stamping clerk',
+    title: 'The press is ready.',
+    copy: 'Hire a clerk to run it. The index and press will prepare each stack of three. You handle dispatch.',
+  },
+  {
+    at: 50,
+    cost: 15,
+    station: 2,
+    name: 'Pneumatic chute',
+    title: 'The mailroom has found a use for air.',
+    copy: 'Fit the tube. Pull the lever once to launch five parcels. The valve still needs a human hand.',
+  },
+  {
+    at: 75,
+    cost: 25,
+    station: 2,
+    name: 'Automatic valve',
+    title: 'One last pull of the lever.',
+    copy: 'Connect the valve to the press. The line will return four items a minute, even while you’re away.',
+  },
 ]
+export function project(s) {
+  const next = intro[s.stage]
+  if (!s.early) return next
+  return { ...next, at: s.n, cost: [3, 3, 4][s.auto] }
+}
+// The original preview and reformed offices retain their existing gate numbers.
+export const gate = (s, n) => n + s.offset
+export const watch = (s) => !active(s) && !s.pending && s.n === 7
+export const batch = (s) =>
+  active(s) ? 0 : Math.min(project(s).at - s.n, s.stage >= 5 ? 5 : s.stage >= 3 ? 3 : 1)
+export function work(s) {
+  const count = batch(s)
+  return [0, 1, 2].map((i) => s.n + (!watch(s) && i < s.step ? count : 0))
+}
 // Each row is a socket. Funding it once buys the right to switch its fitting.
 export const trees = [
   [
@@ -148,7 +190,11 @@ const prices = [
 export const cashFor = (id, tier) => prices[id][tier]
 export function fresh(at = Date.now()) {
   return {
-    v: 1,
+    v: 2,
+    stage: 0,
+    pending: false,
+    early: false,
+    offset: 65,
     at,
     n: 0,
     step: 0,
@@ -180,19 +226,36 @@ export function restore(raw) {
       throw Error()
     return x
   })
+  // Keep purchased machines, in-flight paperwork and any offer already earned.
+  if (s.v === 1 && Number.isInteger(s.auto) && s.auto >= 0 && s.auto <= 3) {
+    if (s.auto < 3 && s.n > [3, 6, 10][s.auto]) throw Error('Invalid opening')
+    s.early = s.auto < 3 && s.n === [3, 6, 10][s.auto]
+    s.stage = 2 * s.auto + Number(s.early)
+    s.pending = (s.n > 7 || s.auto === 3) && s.fits[5][0] < 0 && !s.career
+    s.offset = s.auto === 3 || s.stage === 5 ? 0 : 65
+    s.v = 2
+  }
   s.access ??= rooms.map(() => false)
   const num = (x) => Number.isFinite(x) && x >= 0,
     int = (x) => Number.isSafeInteger(x) && x >= 0
   const list = (a, n, fn) => Array.isArray(a) && a.length === n && a.every(fn)
   if (
     !list(s.access, 6, (x) => typeof x === 'boolean') ||
-    s.v !== 1 ||
+    s.v !== 2 ||
+    !int(s.stage) ||
+    s.stage > 6 ||
+    s.auto !== Math.floor(s.stage / 2) ||
+    ![0, 65].includes(s.offset) ||
+    typeof s.pending !== 'boolean' ||
+    typeof s.early !== 'boolean' ||
+    (s.early && (s.stage % 2 !== 1 || s.n !== [3, 6, 10][s.auto])) ||
     ![s.cash, s.links, s.part, s.at, s.postal.ink].every(num) ||
     s.part >= 1 ||
     ![s.n, s.career, s.total, s.auto, s.step, s.read].every(int) ||
     s.auto > 3 ||
     s.step > 2 ||
-    (s.auto < 3 && (s.step < s.auto || s.n > intro[s.auto][0])) ||
+    (s.auto < 3 &&
+      (s.step < s.auto || s.n > project(s).at || s.cash + project(s).at - s.n < project(s).cost)) ||
     !list(
       s.fits,
       6,
@@ -211,14 +274,14 @@ export function restore(raw) {
     throw Error('Invalid blueprint')
   return s
 }
-export const due = (s) => s.auto < 3 && s.n === intro[s.auto][0]
+export const due = (s) => s.auto < 3 && s.n === project(s).at
 export const fitted = (s, i, tier = 0) => s.fits[i][tier] !== -1
 export const active = (s) => s.auto === 3
 export const limit = (s) => (s.fits[4][1] === 1 ? 24 : 12) * 3600
 export function visible(s, i) {
   if (i < 3) return i < s.auto || (i === s.auto && due(s))
   if (!active(s)) return false
-  if (i === 3) return s.n >= 60
+  if (i === 3) return s.n >= gate(s, 60)
   if (i === 4) return fitted(s, 3) && [0, 1, 2].filter((j) => fitted(s, j)).length >= 2
   return i === 5 && fitted(s, 4) && fitted(s, 0) && fitted(s, 2)
 }
@@ -258,20 +321,31 @@ export function rates(s) {
 }
 export function manual(s) {
   if (active(s) || due(s)) return false
+  if (watch(s)) {
+    if (s.step === 0) s.step = 1
+    else {
+      s.pending = true
+      s.step = s.auto
+    }
+    return true
+  }
   if (++s.step === 3) {
-    s.n++
-    s.cash++
-    s.total++
+    const count = batch(s)
+    s.n += count
+    s.cash += count
+    s.total += count
     s.step = s.auto
   }
   return true
 }
 export function install(s) {
   if (!due(s)) return false
-  const cost = intro[s.auto][1]
+  const { cost } = project(s)
   if (s.cash < cost) return false
   s.cash -= cost
-  s.auto++
+  s.early = false
+  s.stage++
+  s.auto = Math.floor(s.stage / 2)
   s.step = Math.min(s.auto, 2)
   return true
 }
@@ -285,9 +359,9 @@ export function requirement(s, id, tier) {
     if (id === 4 && s.links < 80) return 'Make 80 rail connections'
     if (id === 5 && s.n < 450) return 'Return 450 items'
   } else {
-    if (id === 1 && s.n < 30) return 'Reach 30 returns'
+    if (id === 1 && s.n < gate(s, 30)) return `Reach ${gate(s, 30)} returns`
     if ((id === 0 || id === 2) && !fitted(s, 1)) return 'Choose a press fitting'
-    if (id === 0 && s.n < 40) return 'Reach 40 returns'
+    if (id === 0 && s.n < gate(s, 40)) return `Reach ${gate(s, 40)} returns`
     if (id === 5 && s.links < 120) return 'Make 120 rail connections'
   }
   if (id === 4 && s.study) return 'Research in progress'
@@ -394,6 +468,7 @@ export function reform(s) {
   s.access = s.access.map((seen, i) => seen || fitted(s, i))
   Object.assign(s, {
     auto: 3,
+    offset: 0,
     step: 2,
     n: 30,
     part: 0,
@@ -411,18 +486,19 @@ export function priority(s) {
   if (!active(s))
     return {
       id: s.auto,
-      title: due(s) ? intro[s.auto][2] : 'Return the next item',
+      title: due(s) ? project(s).name : 'Return the next item',
       action: due(s) ? 'install' : 'work',
     }
   if (!fitted(s, 1))
-    return s.n < 30
-      ? { id: 1, title: 'Reach 30 returns for a press fitting', action: 'help' }
+    return s.n < gate(s, 30)
+      ? { id: 1, title: `Reach ${gate(s, 30)} returns for a press fitting`, action: 'help' }
       : { id: 1, title: 'Choose a press fitting' }
-  if (s.n >= 60 && !fitted(s, 3)) return { id: 3, title: 'Open the railway' }
+  if (s.n >= gate(s, 60) && !fitted(s, 3)) return { id: 3, title: 'Open the railway' }
   if (!fitted(s, 2) && s.fits[1][0] === 0) return { id: 2, title: 'Clear the mail bottleneck' }
-  if (!fitted(s, 0) && s.n >= 40) return { id: 0, title: 'Expand the card index' }
+  if (!fitted(s, 0) && s.n >= gate(s, 40)) return { id: 0, title: 'Expand the card index' }
   if (!fitted(s, 2)) return { id: 2, title: 'Choose a mail fitting' }
-  if (!fitted(s, 3)) return { id: 1, title: 'Return 60 items for the railway', action: 'help' }
+  if (!fitted(s, 3))
+    return { id: 1, title: `Return ${gate(s, 60)} items for the railway`, action: 'help' }
   if (!s.study && !fitted(s, 4)) return { id: 4, title: 'Begin Bureau research' }
   if (train(s)) return { id: 3, title: 'Certify the railway timetable', action: 'train' }
   if (visible(s, 5) && !fitted(s, 5) && s.links >= 120)

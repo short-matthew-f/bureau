@@ -598,3 +598,291 @@ body:not(.inCase) #toast {
     font-size: 10px !important;
   }
 }
+/* The sheet on the manual desk doubles as the operator's working drawing. */
+#illustration {
+  height: clamp(130px, calc(100svh - 515px), 378px);
+  overflow: hidden;
+}
+#flow > div {
+  padding: 5px 1px 9px;
+  gap: 1px;
+  min-width: 0;
+}
+#flow .now {
+  background: #123456;
+  color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+#flow .diagram {
+  height: clamp(40px, 8svh, 78px);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#flow .diagram svg.machine {
+  height: 100%;
+  width: 100%;
+  max-width: 110px;
+  stroke-width: 2.3px;
+}
+#flow .diagram .accent,
+#tool .accent {
+  stroke: var(--gold);
+}
+#flow > div > i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  background: currentColor;
+}
+#tool {
+  position: absolute;
+  inset: 5% 0;
+  text-align: center;
+}
+#tool .machine {
+  height: 100%;
+  width: 100%;
+  max-width: 380px;
+}
+#progress {
+  margin-top: 12px;
+}
+#next {
+  font:
+    700 20px Cond,
+    sans-serif;
+  color: var(--gold);
+}
+#meter {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  background: var(--navy);
+  margin-top: 5px;
+  accent-color: var(--gold);
+}
+#meter::-webkit-progress-bar {
+  background: var(--navy);
+}
+#meter::-webkit-progress-value {
+  background: var(--gold);
+}
+#meter::-moz-progress-bar {
+  background: var(--gold);
+}
+#sidetrack {
+  position: absolute;
+  right: -25px;
+  bottom: 2%;
+  width: 27%;
+  height: 20%;
+  border-bottom: 2px dashed #a7c7da88;
+  transform: skewY(-14deg);
+  opacity: 0.76;
+  pointer-events: none;
+}
+#sidetrack:after {
+  content: '';
+  position: absolute;
+  bottom: -15px;
+  right: 0;
+  width: 52px;
+  height: 64px;
+  border: 1px dashed #b4d9ee;
+  border-radius: 28px 28px 0 0;
+  background: #10436f;
+}
+#sidetrack span {
+  position: absolute;
+  bottom: 4px;
+  right: 57px;
+  font:
+    11px Mono,
+    monospace;
+  color: var(--chalk);
+}
+#ram {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 164px;
+  height: 20px;
+  margin-top: -36px;
+  border: 3px solid #092943;
+  box-shadow: 0 7px #953721;
+  background: #ed613e;
+  opacity: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+#ram i {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  height: 50px;
+  width: 24px;
+  background: #6297ac;
+  border: 3px solid #092943;
+}
+#ram i:after {
+  content: '';
+  display: block;
+  width: 62px;
+  height: 27px;
+  transform: translate(-24px, -15px);
+  background: var(--gold);
+  border-radius: 16px;
+  border: 3px solid var(--navy);
+}
+#seal {
+  white-space: nowrap;
+}
+@media (max-width: 729px) and (orientation: portrait) {
+  #works:not(.line) #copy {
+    min-height: 57px;
+  }
+  #works:not(.line) #buttons #primary {
+    font-size: 15px !important;
+  }
+  #works:not(.line) #plan {
+    height: clamp(260px, calc(100svh - 290px), 534px);
+  }
+}
+@media (min-width: 730px), (orientation: landscape) and (min-width: 540px) and (max-height: 540px) {
+  #illustration {
+    height: auto;
+    min-height: 136px;
+  }
+}
+@media (max-height: 700px) {
+  #manual {
+    padding: 8px 12px;
+  }
+  #progress {
+    margin-top: 6px;
+  }
+  #flow .diagram {
+    height: 40px;
+  }
+  #flow > div {
+    padding: 4px 1px 6px;
+  }
+  #next {
+    font-size: 17px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #flow > div {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  #flow .diagram {
+    width: 45%;
+    height: 39px;
+  }
+  #illustration {
+    min-height: 108px;
+  }
+  #works:not(.line) #primary {
+    font-size: 14px !important;
+  }
+}
+@media (max-width: 365px) {
+  #works:not(.line) #primary svg {
+    display: none;
+  }
+  #works:not(.line) #primary {
+    font-size: 14px !important;
+  }
+  #remaining {
+    font-size: 10px !important;
+  }
+  #next {
+    font-size: 16px;
+  }
+  #flow {
+    gap: 14px;
+  }
+}
+#count {
+  position: relative;
+}
+#earned {
+  position: absolute;
+  opacity: 0;
+  right: calc(100% + 8px);
+  bottom: 1px;
+  font: 700 18px Cond;
+  color: #a6e8d7;
+  background: var(--navy);
+  pointer-events: none;
+}
+#illustration:has(#tool[hidden]) {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#lever {
+  position: absolute;
+  bottom: 29%;
+  left: 78%;
+  width: 14%;
+  height: 7px;
+  transform-origin: left center;
+  transform: rotate(-55deg);
+  background: #afcbd4;
+  border: 1px solid var(--navy);
+  z-index: 1;
+}
+#lever:before,
+#lever:after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--navy);
+  background: #ffcb5c;
+}
+#lever:after {
+  left: 100%;
+  width: 24px;
+  height: 24px;
+  background: #ed613e;
+  box-shadow:
+    inset 3px 3px #ffb178,
+    inset -4px -3px #b33c2b;
+}
+
+#lever,
+#lever i {
+  touch-action: none;
+  cursor: grab;
+}
+#lever i {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  transform: translate(-50%, -50%);
+}
+#lever:active {
+  cursor: grabbing;
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 540px) {
+  #works:not(.line) {
+    min-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  #manual {
+    grid-row: 2/6;
+  }
+}

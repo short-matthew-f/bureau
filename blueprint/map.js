@@ -542,6 +542,22 @@ export function makeMap(s, cv, onFocus, onBuild) {
       line('M-1210 -74V-499', built(5))
       line('M-730 -534H-1116', built(5))
     }
+    if (s.pending && !m.visible(s, 5)) {
+      // The spur terminates at the future archive, beyond the working office.
+      c.save()
+      c.globalAlpha = 0.56
+      line('M-680 24H-790V-534H-1120', false)
+      line('M-680 36H-802V-546H-1120', false)
+      obj(-1210, -604, () => {
+        c.setLineDash([12, 7])
+        wire('M-105 94V-14A105 105 0 0 1 105 -14V94M-114 94H114', light, 3)
+        dot(0, -14, 82, null, light, 3)
+        wire('M0 -75V-14L42 16', light, 4)
+        c.setLineDash([])
+        marker('1894', 0, 78, gold, 90)
+      })
+      c.restore()
+    }
     if (!m.active(s)) return
     for (const [x, y, a] of [
       [-387, 70, 0],
@@ -571,6 +587,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function bounds() {
     const visible = zones.filter((_, i) => m.visible(s, i))
+    if (s.pending && m.active(s)) visible.push(zones[5])
     const xs = visible.map((p) => p[0]),
       ys = visible.map((p) => p[1])
     return { l: Math.min(0, ...xs) - 274, r: 335, u: Math.min(0, ...ys) - 197, b: 417 }
@@ -677,9 +694,15 @@ export function makeMap(s, cv, onFocus, onBuild) {
       return
     }
     if (one) {
-      marker('Proposed · ' + base, 0, center, gold, 204)
+      if (built(i)) {
+        marker('Installed', 0, center, pale)
+        return
+      }
+      const project = m.project(s)
+      if (!project) return
+      marker('Proposed · ' + project.name, 0, center, gold, 235)
       wire('M0 210V263', gold, 2)
-      marker('Install · $' + m.intro[i][1], 0, 280, gold)
+      marker('Install · $' + project.cost, 0, 280, gold)
       return
     }
     const step = base + (m.fitted(s, i, index) || i < 3 ? ' ✓' : '')

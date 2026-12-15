@@ -1,4 +1,5 @@
 import * as m from './model.js'
+import { drafting } from './drafts.js'
 import { makeMap } from './map.js'
 import { property, drawItem } from './property.js'
 import { departments } from './departments.js'
@@ -13,6 +14,8 @@ const icons = ['files', 'stamp', 'mail', 'route', 'flask-conical', 'clock-arrow-
 const notes = [
   'Welcome to the lost property desk. We have one employee. It’s you.',
   'The glove has been returned. We’ve authorized a fee of $1 per item.',
+  'The hand stamp is legally indistinguishable from your signature. Keep it away from payroll.',
+  'File 1894 · E. Vale, Platform 2, 16 May 1894. Silver pocket watch. Pending infrastructure.',
   'The office can now identify owners. The labels insist on being alphabetized.',
   'The clerk arrived at nine. The stamp arrived at nine fifteen. Neither accepts responsibility.',
   'Your first return line is running. The post office would appreciate a little warning next time.',
@@ -29,16 +32,19 @@ let broken = false,
   tree = false,
   tier = 0,
   pick = 0
+// A replay is a separate file, so a returning player can try the new opening.
+const replay = new URLSearchParams(location.search).has('opening')
+const saveKey = m.key + (replay ? '.opening' : '')
 const s = load()
 function load() {
   try {
-    const raw = localStorage.getItem(m.key)
+    const raw = localStorage.getItem(saveKey)
     if (raw) {
       try {
         return m.restore(raw)
       } catch {
-        localStorage.setItem(m.key + '.damaged', raw)
-        const prior = localStorage.getItem(m.key + '.backup')
+        localStorage.setItem(saveKey + '.damaged', raw)
+        const prior = localStorage.getItem(saveKey + '.backup')
         if (prior) {
           toast('Recovered your last blueprint checkpoint.')
           return m.restore(prior)
@@ -53,7 +59,7 @@ function load() {
 }
 function save() {
   try {
-    localStorage.setItem(m.key, JSON.stringify(s))
+    localStorage.setItem(saveKey, JSON.stringify(s))
   } catch {
     if (!broken) toast('Storage unavailable. This session may not be saved.')
     broken = true
@@ -61,18 +67,20 @@ function save() {
 }
 function checkpoint() {
   try {
-    localStorage.setItem(m.key + '.backup', JSON.stringify(s))
+    localStorage.setItem(saveKey + '.backup', JSON.stringify(s))
   } catch {}
 }
 const sound = audio(() => s.sound)
 const statuses = () => [
   true,
   s.total >= 1,
+  s.stage >= 1,
+  s.pending || m.fitted(s, 5) || s.access[5],
   s.auto >= 1,
   s.auto >= 2,
   m.active(s),
   m.fitted(s, 1),
-  s.n >= 60,
+  s.n >= m.gate(s, 60),
   m.fitted(s, 4),
   m.fitted(s, 5),
 ]
@@ -119,6 +127,10 @@ function advance() {
 function focus(i, plans = false, instant = false, pan = false, level) {
   if (!m.active(s)) {
     if (!m.due(s)) return
+    if (s.stage % 2 === 0) {
+      render()
+      return
+    }
     i = s.auto
     plans = true
   }
@@ -145,53 +157,155 @@ function slip(tag, title, copy, main, other = '', estimate = '', disabled = fals
   $('estimate').hidden = !estimate
   $('estimate').innerHTML = estimate
 }
+let priorWork = [0, 0, 0]
 function manual() {
-  const [name, text, owner, address] = property(s.n)
-  $('serial').textContent = 'Object ' + String(s.n + 1).padStart(3, '0')
-  $('object').setAttribute('aria-label', name)
-  drawItem($('object'), s)
+  const { name: project, at, station } = m.project(s)
+  const draft = m.due(s)
+  const count = m.batch(s),
+    odd = m.watch(s)
+  const [name, text, owner, address] = draft ? [] : property(s)
+  const number = String(s.n + 1).padStart(3, '0')
+  $('serial').textContent = draft
+    ? 'Drawing ' + pad(s.stage + 1) + ' · Complete'
+    : odd
+      ? 'Unlisted item'
+      : count > 1
+        ? 'Batch ' + number + '–' + String(s.n + count).padStart(3, '0')
+        : 'Object ' + number
+  $('object').hidden = draft
+  $('tool').hidden = !draft
+  $('sidetrack').hidden = !s.pending
+  if (draft) $('tool').innerHTML = drafting(station, s.n)
+  else {
+    $('object').setAttribute('aria-label', name)
+    drawItem($('object'), s)
+  }
+  const work = m.work(s)
   $('flow').innerHTML = verbs
-    .map((name, i) => {
-      const state = i < s.auto ? 'auto' : s.step === i ? 'now' : ''
-      return `<div class="${state}">${icon(symbols[i])}${name}<span class="code">${i < s.auto ? 'Auto' : s.step === i ? 'You' : i < s.step ? 'Done' : 'Pending'}</span></div>`
+    .map((verb, i) => {
+      const auto = i < s.auto,
+        current = !draft && s.step === i
+      const state = auto ? 'auto' : current ? 'now' : ''
+      const label = auto
+        ? 'Auto'
+        : draft
+          ? 'On file'
+          : current
+            ? 'You'
+            : i < s.step
+              ? 'Done'
+              : 'Pending'
+      if (!s.stage && i === 1) verb = 'Sign'
+      if (odd && s.step && i === 1) verb = 'File'
+      const target = [12, 35, 75][i]
+      const figure = work[i] ? drafting(i, work[i], auto) : icon(symbols[i], 24)
+      return `<div class="${state}"><div class="diagram">${figure}</div><b>${verb}</b><span class="code">${label}</span><i style="width:${auto ? 100 : 100 * Math.min(work[i] / target, 1)}%"></i></div>`
     })
     .join('')
-  $('seal').hidden = s.step !== 2
-  if (s.step === 2 && moving())
+  if (moving())
+    Array.from($('flow').children).forEach((box, i) => {
+      for (const path of box.querySelectorAll('[data-work]')) {
+        if (+path.dataset.work > priorWork[i] && i >= s.auto)
+          animate(
+            path,
+            [
+              { strokeDasharray: '1', strokeDashoffset: '1' },
+              { strokeDasharray: '1', strokeDashoffset: '0' },
+            ],
+            520,
+          )
+      }
+    })
+  priorWork = work
+  $('next').textContent = draft ? project + ' · Ready' : project
+  $('remaining').textContent = s.n + ' / ' + at + ' returns'
+  $('meter').max = at
+  $('meter').value = s.n
+  $('seal').hidden = draft || odd || s.step !== 2
+  $('ram').hidden = $('seal').hidden || s.stage === 0 || s.auto === 2
+  $('lever').hidden = draft || s.stage !== 5
+  if (draft) return
+  if (!$('seal').hidden) {
+    $('seal').textContent = !s.stage ? 'Signed' : count > 1 ? 'Approved × ' + count : 'Approved'
+    const stamped = s.stage > 0 && s.auto < 2
+    if (stamped)
+      animate(
+        $('ram'),
+        [
+          { transform: 'translate(-50%,-200%)', opacity: 0 },
+          { opacity: 1, offset: 0.18 },
+          { transform: 'translate(-50%,0)', offset: 0.45 },
+          { transform: 'translate(-50%,-7%)', offset: 0.57 },
+          { transform: 'translate(-50%,0)', offset: 0.65 },
+          { transform: 'translate(-50%,-190%)', opacity: 0 },
+        ],
+        620,
+        0,
+        'ease-in-out',
+      )
     animate(
       $('seal'),
       [
-        { transform: 'translate(-50%,-50%) rotate(-9deg) scale(1.65)', opacity: 0.2 },
-        { transform: 'translate(-50%,-50%) rotate(-9deg) scale(.92)', offset: 0.6 },
+        { transform: 'translate(-50%,-50%) rotate(-9deg) scale(1.65)', opacity: 0.1 },
+        { transform: 'translate(-50%,-50%) rotate(-9deg) scale(.90)', offset: 0.55 },
         {},
       ],
-      490,
+      stamped ? 360 : 490,
+      stamped ? 205 : 0,
     )
-  const copy =
+    if (stamped)
+      for (const piece of $('flow').querySelectorAll('.ram'))
+        animate(
+          piece,
+          [
+            { transform: 'translateY(0)' },
+            { transform: 'translateY(11px)', offset: 0.43 },
+            { transform: 'translateY(11px)', offset: 0.57 },
+            { transform: 'translateY(0)' },
+          ],
+          600,
+        )
+  }
+  let copy =
     s.step === 0
       ? text
       : s.step === 1
         ? s.auto
           ? text + ' Matched to ' + owner + '.'
-          : owner + ' filed a matching claim. Stamp the form to authorize the return.'
-        : (s.auto === 2 ? text + ' ' : 'Address verified. ') +
-          'Send to ' +
-          owner +
-          ' at ' +
-          address +
-          '.'
+          : owner +
+            ' filed a matching claim. ' +
+            (s.stage ? 'Stamp' : 'Sign') +
+            ' the form to authorize the return.'
+        : 'Send to ' + owner + ' at ' + address + '.'
+  let action = ['Identify owner', s.stage ? 'Press hand stamp' : 'Sign claim', 'Dispatch parcel'][
+    s.step
+  ]
+  if (count > 1) {
+    copy = s.step === 2 && s.auto < 2 ? 'All three claims approved. Send the stack together.' : text
+    action =
+      s.step === 1 ? 'Stamp 3 claims' : s.stage === 5 ? 'Pull lever · Send 5' : 'Dispatch 3 parcels'
+  }
+  if (odd && s.step) {
+    copy = 'E. Vale · Platform 2 · 16 May 1894. The address is correct. The year is out of range.'
+    action = 'File under pending infrastructure'
+  }
   slip(
-    ['Intake · found property', 'Claimant identified', 'Approved for dispatch'][s.step],
+    odd && s.step
+      ? 'Return refused · date out of range'
+      : ['Intake · found property', 'Claimant identified', 'Approved for dispatch'][s.step],
     name,
     copy,
-    icon(symbols[s.step]) + ['Identify owner', 'Stamp claim', 'Dispatch parcel'][s.step],
+    icon(odd && s.step ? 'files' : symbols[s.step]) + action,
   )
   $('goal').innerHTML =
-    s.n === 1
-      ? 'Margaret · $1 per item returned'
-      : s.n
-        ? 'Correspondence · ' + s.n + ' returned'
-        : ''
+    icon('mail', 16) +
+    (s.pending
+      ? 'File 1894 · Pending infrastructure'
+      : s.n === 1
+        ? 'Margaret · $1 per return'
+        : 'Correspondence') +
+    ' · $' +
+    s.cash
 }
 function updateMeters() {
   const r = m.rates(s)
@@ -199,7 +313,11 @@ function updateMeters() {
   $('funds').textContent = money(s.cash)
   $('speed').textContent = fmt(r.speed) + '/min'
   $('income').textContent = '$' + fmt(r.income) + '/min'
-  $('office').textContent = s.career ? 'Municipal Office · ' + (s.career + 1) : 'Municipal Office'
+  $('office').textContent = replay
+    ? 'Opening replay'
+    : s.career
+      ? 'Municipal Office · ' + (s.career + 1)
+      : 'Municipal Office'
 }
 function nav() {
   const ids = [-1, ...m.rooms.map((_, i) => i).filter((i) => m.visible(s, i))]
@@ -376,13 +494,13 @@ function detail() {
       ? 'Check timetable'
       : reform
         ? 'Review reform'
-        : area === 1 && !open && s.n < 30
+        : area === 1 && !open && s.n < m.gate(s, 30)
           ? 'Stamp & follow'
           : plans,
     task || reform
       ? plans
       : area === 1
-        ? !open && s.n < 30
+        ? !open && s.n < m.gate(s, 30)
           ? 'Plans'
           : 'Stamp & follow'
         : 'Rates',
@@ -393,8 +511,9 @@ function render() {
   const auto = m.active(s),
     due = m.due(s)
   $('works').classList.toggle('line', auto)
-  $('manual').hidden = auto || due
-  $('sheet').hidden = !auto && !due
+  const mapped = auto || (due && s.stage % 2 === 1)
+  $('manual').hidden = mapped
+  $('sheet').hidden = !mapped
   $('meters').hidden = !auto
   $('places').hidden = !auto
   $('zoom').hidden = !auto
@@ -405,9 +524,11 @@ function render() {
       manual()
       return
     }
-    const [, cost, project, title, copy] = m.intro[s.auto]
+    if (!mapped) manual()
+    const { cost, name: project, title, copy } = m.project(s)
     $('plate').innerHTML = '<b>' + pad(s.auto + 1) + '–A</b> First fitting'
     slip('Margaret · Accounting · $' + s.cash + ' available', title, copy, project + ' · $' + cost)
+    if (!mapped) return
   } else {
     nav()
     detail()
@@ -424,31 +545,108 @@ function stamp() {
   map.send(true)
   save()
 }
+// The same dispatch is available by button, tap, or a deliberate downstroke.
+const lever = $('lever')
+let pull = null
+lever.addEventListener('pointerdown', (e) => {
+  if (!e.isPrimary || e.button !== 0 || hold) return
+  lever.setPointerCapture(e.pointerId)
+  lever.getAnimations().forEach((a) => a.cancel())
+  pull = { id: e.pointerId, y: e.clientY, n: s.n }
+})
+lever.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== pull?.id) return
+  const travel = Math.min(1, Math.max(0, (e.clientY - pull.y) / 65))
+  lever.style.transform = 'rotate(' + (-55 + travel * 104) + 'deg)'
+})
+lever.addEventListener('click', (e) => e.stopPropagation())
+function releaseLever(e) {
+  if (e.pointerId !== pull?.id) return
+  const distance = e.clientY - pull.y
+  const released = e.type === 'pointerup' && pull.n === s.n && s.stage === 5 && !m.due(s)
+  pull = null
+  lever.style.transform = ''
+  if (released && (Math.abs(distance) < 8 || distance >= 24)) doAction('object')
+}
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+  lever.addEventListener(event, releaseLever)
 function file() {
   if (hold) return
   if (!m.due(s)) {
-    const old = s.n
-    sound.knock(['paper', 'ink', 'wood'][s.step])
+    const old = s.n,
+      pending = s.pending,
+      stamps = m.work(s)[1],
+      shot = s.stage === 5
+    if (s.step === 1 && s.stage && !m.watch(s)) sound.knock('ink', 210)
+    else sound.knock(s.step === 2 ? 'wood' : 'paper')
     m.manual(s)
     if (s.n !== old) {
       sound.chime(587, 110)
-      if (s.n > 1 && !m.due(s)) toast(property(old)[0] + ' returned · +$1')
+      if (shot) sound.chime(880, 180)
+      $('earned').textContent = '+$' + (s.n - old)
+      animate(
+        $('earned'),
+        [
+          { opacity: 0, transform: 'translateY(8px)' },
+          { opacity: 1, transform: 'translateY(-3px)', offset: 0.24 },
+          { opacity: 1, transform: 'none', offset: 0.78 },
+          { opacity: 0 },
+        ],
+        1250,
+      )
     }
     if (m.due(s)) {
       focus(s.auto, true, true)
       sound.chime(784, 240)
-    } else render()
+    } else {
+      render()
+      if (!pending && s.pending) toast('1894 · Filed under pending infrastructure')
+      if (stamps < 10 && m.work(s)[1] >= 10) toast('10 stamps · Mechanical linkage drawn')
+      if (shot)
+        animate(
+          $('lever'),
+          [
+            { transform: 'rotate(-55deg)' },
+            { transform: 'rotate(49deg)', offset: 0.36 },
+            { transform: 'rotate(-62deg)', offset: 0.78 },
+            { transform: 'rotate(-55deg)' },
+          ],
+          680,
+        )
+      if (old !== s.n)
+        animate(
+          $('object'),
+          [
+            { opacity: 0.15, transform: 'translateX(-16%)' },
+            { opacity: 1, transform: 'translateX(1.8%)', offset: 0.7 },
+            {},
+          ],
+          420,
+        )
+    }
     save()
     return
   }
   checkpoint()
-  const id = s.auto
+  const { station: id, name } = m.project(s)
+  const mapped = s.stage % 2 === 1
   if (!m.install(s)) return
   sound.knock('metal')
   sound.chime(784, 210)
   hold = true
   $('primary').disabled = true
-  map.install(id)
+  if (mapped) map.install(id)
+  else
+    animate(
+      $('tool'),
+      [
+        { transform: 'translateY(-14px)' },
+        { transform: 'translateY(6px)', offset: 0.46 },
+        { transform: 'translateY(-3px)', offset: 0.7 },
+        {},
+      ],
+      740,
+    )
   save()
   setTimeout(
     () => {
@@ -457,13 +655,15 @@ function file() {
         focus(1, false)
         dialog(
           'Your first return line',
-          '<p>Four items a minute, even when you close the Bureau. The night shift works up to 12 hours.</p><p>At 30 returns, choose a new press fitting. Stamp a few parcels yourself or leave the office running.</p>' +
+          '<p>Four items a minute, even when you close the Bureau. The night shift works up to 12 hours.</p><p>At ' +
+            m.gate(s, 30) +
+            ' returns, choose a new press fitting. Stamp a few parcels yourself or leave the office running.</p>' +
             button('close', 'See the line', true),
           'Margaret · Accounting',
         )
       } else {
         render()
-        toast(m.intro[id][2] + ' installed.')
+        toast(name + ' installed.')
       }
     },
     moving() ? 900 : 0,
@@ -491,13 +691,22 @@ function action(other) {
     save()
     render()
     const tip = study ? 'Study underway.' : m.trees[area][tier][pick][0] + ' installed.'
-    toast(tip)
+    if (area === 5 && s.pending) {
+      s.pending = false
+      save()
+      dialog(
+        'Delivered on time',
+        '<p>16 May 1894 · Platform 2</p><p>E. Vale has collected the silver watch. She apologizes for coming early. According to her watch, you haven’t opened yet.</p>' +
+          button('close', 'File receipt', true),
+        'Historical returns',
+      )
+    } else toast(tip)
     return
   }
   const train = area === 3 && m.train(s),
     reform = area === 5 && m.reformable(s)
   if (train || reform) return other ? focus(area, true) : train ? trainDialog() : retirement()
-  if (area === 1 && (s.n < 30 && !m.fitted(s, 1) ? !other : other)) return stamp()
+  if (area === 1 && (s.n < m.gate(s, 30) && !m.fitted(s, 1) ? !other : other)) return stamp()
   if (other && area !== 1) return rates()
   if (area === 2 && !m.fitted(s, 1)) return focus(1)
   focus(area, true)
@@ -598,9 +807,10 @@ function settings() {
       '<p class="fine">' +
       status +
       '</p>' +
-      button('reset', 'Restart playtest') +
+      button('switch', replay ? 'Return to my office' : 'Try opening in a separate save') +
+      button('reset', replay ? 'Restart opening replay' : 'Restart playtest') +
       button('close', 'Back to work', true) +
-      '<p class="fine">Bureau · Blueprint 6.0 · Preview 1</p>',
+      '<p class="fine">Bureau · Blueprint 6.0 · Preview 2</p>',
     'Municipal works',
   )
 }
@@ -610,6 +820,9 @@ function doAction(cmd, id) {
   if (cmd !== 'primary' && s.sound) sound.chime(390)
   if (['goto', 'goal', 'branch', 'game', 'reform'].includes(cmd)) modal.close()
   switch (cmd) {
+    case 'object':
+      if (!m.active(s) && !m.due(s)) file()
+      break
     case 'primary':
       action(false)
       break
@@ -657,7 +870,14 @@ function doAction(cmd, id) {
         notes
           .filter((_, i) => statuses()[i])
           .reverse()
-          .map((text) => '<p class="note">' + text + '</p>')
+          .map(
+            (text) =>
+              '<p class="note">' +
+              (text === notes[3] && !s.pending
+                ? 'File 1894 · Silver watch collected by E. Vale at Platform 2. Receipt dated 16 May 1894.'
+                : text) +
+              '</p>',
+          )
           .join('') + button('close', 'Back to work'),
         'Margaret · Accounting',
       )
@@ -701,10 +921,16 @@ function doAction(cmd, id) {
       changeMotion()
       settings()
       break
+    case 'switch':
+      save()
+      if (!broken) location.assign(location.pathname + (replay ? '' : '?opening'))
+      return
     case 'reset':
       dialog(
-        'Restart this playtest?',
-        '<p>This clears only your blueprint career and preview cases.</p>' +
+        replay ? 'Restart this replay?' : 'Restart this playtest?',
+        (replay
+          ? '<p>This clears only your opening replay.</p>'
+          : '<p>This clears only your blueprint career and preview cases.</p>') +
           button('confirm', 'Clear preview and restart', true) +
           button('close', 'Cancel'),
       )
@@ -750,7 +976,7 @@ function wake() {
 $('prefs').innerHTML = icon('settings')
 $('plans').innerHTML = icon('workflow', 17) + ' Plans'
 new ResizeObserver(() => {
-  if (!$('manual').hidden) drawItem($('object'), s)
+  if (!$('manual').hidden && !m.due(s)) drawItem($('object'), s)
 }).observe($('illustration'))
 wake()
 setInterval(() => {
