@@ -1,6 +1,6 @@
 {
   "name":"Bureau of Lost & Found", "short_name":"The Bureau",
   "id":"./","start_url":"./","scope":"./","display":"standalone","orientation":"any",
-  "theme_color":"#103933", "background_color":"#f0efe6",
+  "theme_color":"#092943", "background_color":"#092943",
   "icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]
 }

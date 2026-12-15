@@ -1,6 +1,18 @@
-# Bureau of Lost & Found · 5.5
+# Bureau of Lost & Found · 6.0
 
 [Open the Bureau](https://short-matthew-f.github.io/bureau/)
+
+The blueprint is now the main game. Open the Bureau online to update your installation. Your existing blueprint career continues wherever the browser has that save. If only a 5.5 career is present, you start at the first glove. The new game leaves the old record untouched and does not convert it.
+
+## Your first office
+
+Identify the item, stamp the claim and send it home. The drawings take shape as you work. At 75 returns the automatic valve lets the office work while you’re away. Tap the suggested task to see what needs attention, or explore the blueprint by dragging and pinching.
+
+Open Records, fit machines and connect the railway to recover Historical Returns. When Charter lights up, display a Museum find for a permanent bonus. The first reform requires Historical Returns and 1,000 returns. Review the terms and choose your next Mandate before signing. The third reform promotes you to Regional Operations. Your old office keeps sorting automatically.
+
+Use [the separate opening replay](https://short-matthew-f.github.io/bureau/?opening) to start a practice file. Choose **Settings → Return to my office** to resume your career. Saves stay on this device. Avoid clearing site data.
+
+## Earlier releases · Bureau 5.5
 
 The same left glove has requested a monthly rail pass. The Bureau has opened an investigation.
 

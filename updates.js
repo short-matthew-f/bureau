@@ -16,7 +16,13 @@ export function watchUpdates(canReload, beforeReload, notify) {
       sessionStorage.setItem(guard, next)
     } catch {}
     changing = true
-    beforeReload()
+    if (beforeReload() === false) {
+      changing = false
+      try {
+        sessionStorage.removeItem(guard)
+      } catch {}
+      return
+    }
     location.reload()
   }
   function identify() {
@@ -26,6 +32,7 @@ export function watchUpdates(canReload, beforeReload, notify) {
   sw.addEventListener('message', (event) => {
     if (event.source !== sw.controller || event.data?.type !== 'bureau-version') return
     if (event.data.release === release) {
+      next = null
       try {
         sessionStorage.removeItem(guard)
       } catch {}
@@ -40,7 +47,7 @@ export function watchUpdates(canReload, beforeReload, notify) {
     if (!navigator.onLine) return
     checking = true
     try {
-      const reg = await sw.register('./sw.js', { updateViaCache: 'none' })
+      const reg = await sw.register(new URL('sw.js', location.href), { updateViaCache: 'none' })
       if (reg.active && !reg.installing) await reg.update()
     } catch {
       if (!sw.controller) notify('Offline cache unavailable. Will retry when connected.')

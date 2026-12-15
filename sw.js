@@ -1,56 +1,71 @@
-const release = '5.5.0'
-const version = 'bureau-v' + release
-const paths = [
-  './',
-  'index.html',
-  'play.js',
-  'crates.js',
-  'docks.js',
-  'random.js',
-  'mail.js',
-  'puzzles.js',
-  'routes.js',
-  'selection.js',
-  'sorting.js',
-  'touch.js',
-  ...Array.from({ length: 16 }, (_, i) => 'art/cases/p' + i + '.webp'),
-  ...Array.from({ length: 12 }, (_, i) => 'art/cases/s' + i + '.webp'),
-  'icons.js',
-  'app.js',
-  'director.js',
-  'assignments.js',
-  'orders.js',
-  'personnel.js',
-  'records.js',
-  'vault.js',
-  'records.css',
-  'motion.js',
-  'feedback.js',
-  'scenes.js',
-  'updates.js',
-  'sim.js',
-  'service.js',
-  'service-desk.js',
-  'paperwork.js',
-  'exhibits.js',
-  'rail.js',
-  'precedents.js',
-  'casebook.js',
-  'view.js',
-  'cases.js',
-  'campaign.js',
-  'lessons.js',
-  'ui.js',
+const release = '6.0.0'
+// The previous standalone blueprint installation keeps its existing scope and identity.
+const alias = self.location.pathname.endsWith('/blueprint/sw.js')
+const prefix = alias ? 'bureau-blueprint-' : 'bureau-v'
+const version = prefix + release
+const root = new URL(alias ? '../' : './', self.location.href)
+const assets = [
+  'blueprint/desk.css',
+  'blueprint/charter.css',
+  ...[
+    'desk',
+    'drafts',
+    'map',
+    'model',
+    'career',
+    'museum',
+    'charter',
+    'district',
+    'records',
+    'property',
+    'departments',
+  ].map((name) => 'blueprint/' + name + '.js'),
+  ...[
+    'assignments',
+    'campaign',
+    'updates',
+    'cases',
+    'crates',
+    'director',
+    'docks',
+    'feedback',
+    'icons',
+    'lessons',
+    'mail',
+    'motion',
+    'orders',
+    'paperwork',
+    'personnel',
+    'play',
+    'precedents',
+    'puzzles',
+    'rail',
+    'random',
+    'routes',
+    'scenes',
+    'selection',
+    'service',
+    'sim',
+    'sorting',
+    'touch',
+    'ui',
+  ].map((n) => n + '.js'),
   'styles.css',
   'games.css',
   'brand.svg',
-  'manifest.webmanifest',
   'icon-192.png',
   'icon-512.png',
   'fonts/cond.woff2',
   'fonts/dm.woff2',
   'fonts/mono.woff2',
-  ...Array.from({ length: 8 }, (_, i) => 'art/post' + i + '.webp'),
+  ...Array.from({ length: 16 }, (_, i) => 'art/cases/p' + i + '.webp'),
+  ...Array.from({ length: 12 }, (_, i) => 'art/cases/s' + i + '.webp'),
+]
+const paths = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  ...assets.map((path) => new URL(path, root).href),
 ]
 async function install() {
   // An interrupted deployment must leave the current offline release usable.
@@ -58,9 +73,11 @@ async function install() {
   const cache = await caches.open(version)
   try {
     await cache.addAll(paths.map((path) => new Request(path, { cache: 'reload' })))
-    const page = await cache.match('./')
-    if (!(await page.text()).includes('name="bureau-version" content="' + release + '"'))
-      throw Error('Incomplete release')
+    for (const path of ['./', 'index.html']) {
+      const page = await cache.match(path)
+      if (!(await page.text()).includes('name="bureau-version" content="' + release + '"'))
+        throw Error('Incomplete release')
+    }
   } catch (error) {
     if (!existing) await caches.delete(version)
     throw error
@@ -70,7 +87,7 @@ async function install() {
 self.addEventListener('install', (e) => e.waitUntil(install()))
 
 async function activate() {
-  const old = (await caches.keys()).filter((k) => k.startsWith('bureau-v') && k !== version)
+  const old = (await caches.keys()).filter((k) => k.startsWith(prefix) && k !== version)
   // Versions through 2.0 had no controller-change listener. Replace the old
   // visible document once on migration. Newer clients choose a safe moment.
   const legacy = old.some((key) => /^bureau-v(1\.|2\.0\.)/.test(key))
@@ -92,10 +109,11 @@ async function activate() {
 }
 self.addEventListener('activate', (e) => e.waitUntil(activate()))
 self.addEventListener('message', (e) => {
+  if (alias && e.data === 'version') e.source?.postMessage({ blueprint: release })
   if (e.data === 'bureau-version') e.source?.postMessage({ type: 'bureau-version', release })
 })
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return
+  if (e.request.method !== 'GET' || !e.request.url.startsWith(root.href)) return
   e.respondWith(
     caches
       .open(version)

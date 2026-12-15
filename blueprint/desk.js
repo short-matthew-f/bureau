@@ -1,3 +1,4 @@
+import { release, watchUpdates } from '../updates.js'
 import { office } from './charter.js'
 import { district } from './district.js'
 import * as m from './model.js'
@@ -51,10 +52,13 @@ let broken = false,
 // A replay is a separate file, so a returning player can try the new opening.
 const replay = new URLSearchParams(location.search).has('opening')
 const saveKey = m.key + (replay ? '.opening' : '')
+let lastSaved,
+  superseded = false
 const s = load()
 function load() {
   try {
     const raw = localStorage.getItem(saveKey)
+    lastSaved = raw
     if (raw) {
       try {
         return m.restore(raw)
@@ -65,7 +69,7 @@ function load() {
           toast('Recovered your last blueprint checkpoint.')
           return m.restore(prior)
         }
-        toast('Unreadable preview set aside.')
+        toast('Unreadable career set aside.')
       }
     }
   } catch {
@@ -73,17 +77,38 @@ function load() {
   }
   return m.fresh()
 }
+// Both the installed app and the old blueprint link can be open at once.
+// Never let a background page overwrite a newer career on its way out.
+function currentFile() {
+  if (superseded) return false
+  if (lastSaved === undefined || localStorage.getItem(saveKey) === lastSaved) return true
+  superseded = true
+  const notice = document.createElement('dialog')
+  notice.innerHTML =
+    '<h2>Office open elsewhere</h2><p>Another window saved this office. Reload to continue from the latest save.</p><button class="primary wide">Reload office</button>'
+  document.body.append(notice)
+  notice.addEventListener('cancel', (e) => e.preventDefault())
+  notice.querySelector('button').onclick = () => location.reload()
+  notice.showModal()
+  return false
+}
 function save() {
   m.inspect(s)
   try {
-    localStorage.setItem(saveKey, JSON.stringify(s))
+    if (!currentFile()) return false
+    const record = JSON.stringify(s)
+    localStorage.setItem(saveKey, record)
+    lastSaved = record
+    return true
   } catch {
     if (!broken) toast('Storage unavailable. This session may not be saved.')
     broken = true
+    return false
   }
 }
 function checkpoint() {
   try {
+    if (!currentFile()) return
     localStorage.setItem(saveKey + '.backup', JSON.stringify(s))
   } catch {}
 }
@@ -1088,7 +1113,9 @@ function directory() {
 function settings() {
   const status = broken
     ? 'Browser storage unavailable.'
-    : 'This preview has a separate save. Your regular Bureau is unchanged.'
+    : replay
+      ? 'This replay has its own save. Your career is safe.'
+      : 'Your career saves automatically on this device.'
   dialog(
     'Settings',
     button('sound', 'Sound · ' + (s.sound ? 'On' : 'Off')) +
@@ -1101,10 +1128,12 @@ function settings() {
       '<p class="fine">' +
       status +
       '</p>' +
-      button('switch', replay ? 'Return to my office' : 'Try opening in a separate save') +
-      button('reset', replay ? 'Restart opening replay' : 'Restart playtest') +
+      button('switch', replay ? 'Return to my office' : 'Replay the opening separately') +
+      button('reset', replay ? 'Restart opening replay' : 'Restart career') +
       button('close', 'Back to work', true) +
-      '<p class="fine">Bureau · Blueprint 6.0 · Preview 4</p>',
+      '<p class="fine">Bureau of Lost &amp; Found · v' +
+      release +
+      '</p>',
     'Municipal works',
   )
 }
@@ -1265,12 +1294,12 @@ function doAction(cmd, id) {
       return
     case 'reset':
       dialog(
-        replay ? 'Restart this replay?' : 'Restart this playtest?',
+        replay ? 'Restart this replay?' : 'Restart this career?',
         (replay
           ? '<p>This clears only your opening replay.</p>'
-          : '<p>This clears only your blueprint career and preview cases.</p>') +
-          button('confirm', 'Clear preview and restart', true) +
-          button('close', 'Cancel'),
+          : '<p>This clears your career, Seals, Museum and case progress on this device. Your opening replay stays separate.</p>') +
+          button('confirm', replay ? 'Restart replay' : 'Clear career and restart', false) +
+          button('close', 'Cancel', true),
       )
       break
     case 'confirm':
@@ -1327,7 +1356,7 @@ new ResizeObserver(() => {
 }).observe($('illustration'))
 wake()
 setInterval(() => {
-  if (document.hidden || hold) return
+  if (document.hidden || hold || superseded) return
   const r = advance()
   if (!cases.playing && m.active(s)) {
     if (runningDialog()) updateRegistry()
@@ -1358,43 +1387,21 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     advance()
     save()
-  } else wake()
+  } else if (!superseded) wake()
 })
 window.addEventListener('pagehide', save)
 
-if (location.protocol !== 'file:' && navigator.serviceWorker) {
-  const sw = navigator.serviceWorker
-  const version = document.querySelector('meta[name="bureau-version"]').content
-  let next = null
-  function identify() {
-    sw.controller?.postMessage('version')
-  }
-  sw.addEventListener('controllerchange', identify)
-  sw.addEventListener('message', (e) => {
-    if (e.source === sw.controller && e.data?.blueprint && e.data.blueprint !== version)
-      next = e.data.blueprint
-  })
-  async function check() {
-    try {
-      const reg = await sw.register(new URL('blueprint/sw.js', document.baseURI), {
-        updateViaCache: 'none',
-      })
-      identify()
-      if (reg.active && !reg.installing) await reg.update()
-    } catch {
-      if (!sw.controller) toast('Open online once to enable offline play.')
-    }
-  }
-  window.addEventListener('online', check)
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) check()
-  })
-  check()
-  setInterval(() => {
-    if (!next || hold || cases.playing || modal.open || document.hidden || broken) return
-    save()
-    if (broken || sessionStorage.blueprintApplied === next) return
-    sessionStorage.blueprintApplied = next
-    location.reload()
-  }, 1200)
+window.addEventListener('storage', (event) => {
+  if (event.key === saveKey || event.key === null) currentFile()
+})
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) currentFile()
+})
+if (location.protocol !== 'file:') {
+  const apply = watchUpdates(
+    () => !hold && !cases.playing && !modal.open && !broken && !superseded,
+    save,
+    toast,
+  )
+  setInterval(apply, 1000)
 }
