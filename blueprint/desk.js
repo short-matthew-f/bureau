@@ -1,3 +1,5 @@
+import { office } from './charter.js'
+import { district } from './district.js'
 import * as m from './model.js'
 import {
   capacity,
@@ -5,9 +7,10 @@ import {
   nextStudy,
   methods,
   reports,
-  cabinetCosts,
+  price,
+  invoice,
+  ready,
   drawers,
-  clerkCosts,
 } from './records.js'
 import { drafting } from './drafts.js'
 import { makeMap } from './map.js'
@@ -71,6 +74,7 @@ function load() {
   return m.fresh()
 }
 function save() {
+  m.inspect(s)
   try {
     localStorage.setItem(saveKey, JSON.stringify(s))
   } catch {
@@ -123,8 +127,43 @@ const cases = departments(s, {
   tick: () => advance(),
   leave: () => {
     render()
-    if (m.active(s)) map.fly(area, tree, true)
+    if (m.active(s) && !s.book.region) map.fly(area, tree, true)
   },
+})
+const charterUI = office(s, {
+  dialog,
+  button,
+  row,
+  modal,
+  save,
+  render,
+  sound,
+  overview() {
+    map.fly(-1, false, true)
+    const image = $('plan').toDataURL()
+    map.fly(area, tree, true)
+    return image
+  },
+  sign(order) {
+    checkpoint()
+    if (!m.reform(s, order)) return false
+    modal.close()
+    regionUI.reset()
+    focus(1, true, true, false, 0)
+    save()
+    return true
+  },
+})
+const regionUI = district(s, {
+  dialog,
+  button,
+  row,
+  modal,
+  save,
+  sound,
+  slip,
+  archiveDesk,
+  review: charterUI.review,
 })
 function changeMotion() {
   document.body.classList.toggle('still', !s.motion)
@@ -135,8 +174,9 @@ function advance() {
   if (m.active(s)) $('meters').style.setProperty('--returned', s.part * 100 + '%')
   if (!cases.playing && r.backlog && r.elapsed < 4)
     toast('Margaret · We’ve mechanized the backlog.')
-  if (!cases.playing && r.found && r.elapsed < 4) toast('Unusual property returned · +$24')
+  if (!cases.playing && r.found && r.elapsed < 4) toast('Unusual property returned · Fee collected')
   if (
+    !s.book.region &&
     r.n > 0 &&
     r.elapsed < 4 &&
     !cases.playing &&
@@ -154,6 +194,7 @@ function advance() {
   return r
 }
 function focus(i, plans = false, instant = false, pan = false, level) {
+  if (s.book.region) return render()
   if (!m.active(s)) {
     if (!m.due(s)) return
     if (s.stage % 2 === 0) {
@@ -348,9 +389,11 @@ function updateMeters() {
   $('income').textContent = '$' + fmt(r.output * r.fee) + '/min'
   $('office').textContent = replay
     ? 'Opening replay'
-    : s.career
-      ? 'Municipal Office · ' + (s.career + 1)
-      : 'Municipal Office'
+    : s.book.region
+      ? 'Superintendent · ' + (s.career + 1)
+      : s.career
+        ? 'Municipal Office · ' + (s.career + 1)
+        : 'Municipal Office'
 }
 function nav() {
   lineStatus()
@@ -426,9 +469,7 @@ function branch() {
         : estimate.owned
           ? 'Change fitting · No cost'
           : id === 4
-            ? tier
-              ? '3 min study'
-              : '90s study'
+            ? time(Math.ceil(m.studyTime(s, tier))) + ' study'
             : 'Fund once · Switch freely')
   const delta = `<span>${fmt(now.speed)} → <b>${fmt(next.speed)}/min</b></span><span>$${fmt(now.income)} → <b>$${fmt(next.income)}/min</b></span>`
   const extra =
@@ -457,12 +498,17 @@ function detail() {
     p = m.priority(s)
   if (area === 6) {
     const a = s.registry,
-      [name, need] = nextStudy(a)
+      [name] = nextStudy(a),
+      { files: need, cash } = invoice(a)
     const progress = a.files + '/' + capacity(a) + ' records · ' + filing(a) + '/min'
     const title = a.level === 4 ? 'Tomorrow’s post' : name
     const msg =
       a.files >= need
-        ? 'Ready · Spend ' + need + ' records.'
+        ? (ready(s) ? 'Ready · Spend ' : 'Study costs ') +
+          need +
+          ' records' +
+          (cash ? ' + $' + cash : '') +
+          '.'
         : capacity(a) < need
           ? 'Expand the cabinet to hold ' + need + ' records.'
           : need - a.files + ' more records needed.'
@@ -540,7 +586,7 @@ function detail() {
             ? 'Change fitting'
             : 'Open plans'
   if (area === 1 && m.assistSize(s) > 1)
-    desc = 'Logistics groups five claims for each hand delivery. Mail capacity is doubled.'
+    desc = 'Hand delivery now sends ' + m.assistSize(s) + ' items at once.'
   if (area === 4 && s.study)
     desc =
       'Research in progress · ' +
@@ -564,7 +610,7 @@ function detail() {
         ? 'Review reform'
         : area === 1 && !open && s.n < m.gate(s, 30)
           ? m.assistSize(s) > 1
-            ? 'Send 5 & follow'
+            ? 'Send ' + m.assistSize(s) + ' & follow'
             : 'Stamp & follow'
           : plans,
     task || reform
@@ -573,12 +619,13 @@ function detail() {
         ? !open && s.n < m.gate(s, 30)
           ? 'Plans'
           : m.assistSize(s) > 1
-            ? 'Send 5 & follow'
+            ? 'Send ' + m.assistSize(s) + ' & follow'
             : 'Stamp & follow'
         : 'Rates',
   )
 }
 function render() {
+  m.inspect(s)
   updateMeters()
   const auto = m.active(s),
     due = m.due(s)
@@ -590,6 +637,12 @@ function render() {
   $('places').hidden = !auto
   $('zoom').hidden = !auto
   $('footer').hidden = due || (!auto && !s.n)
+  $('career').hidden = !auto
+  $('career').classList.toggle('new', s.book.found.length > s.book.display.length)
+  $('works').classList.toggle('regional', !!s.book.region)
+  $('district').hidden = !s.book.region
+  $('plan').hidden = !!s.book.region
+  if (s.book.region) return regionUI.paint()
   if (!auto) {
     $('cases').hidden = true
     if (!due) {
@@ -729,7 +782,7 @@ function file() {
           'Your first return line',
           '<p>Four returns a minute. A second shift joins after four more returns. Watch the mail chute. Work continues for up to 12 hours away.</p><p>At ' +
             m.gate(s, 30) +
-            ' returns, choose a new press fitting. Stamp a few parcels yourself or leave the office running.</p>' +
+            ' returns, choose a new press fitting. Stamp a few parcels yourself or leave the office running.</p><p>The gold Charter tab marks a Museum find. Display it to give every future office a head start.</p>' +
             button('close', 'See the line', true),
           'Margaret · Accounting',
         )
@@ -832,7 +885,7 @@ function lineStatus() {
         '/' +
         capacity(a) +
         ' · ' +
-        (a.files >= nextStudy(a)[1] ? 'Ready' : a.files === capacity(a) ? 'Full' : 'Filing')
+        (ready(s) ? 'Ready' : a.files === capacity(a) ? 'Full' : 'Filing')
       : 'Line · ' + fmt(r.output) + '/min'
   const title = area === -1 ? 'M–01 · PLAN' : pad(area + 1) + ' · ' + m.short[area].toUpperCase()
   const html = '<b>' + title + '</b><small>' + status + '</small>'
@@ -863,8 +916,11 @@ function queueDialog() {
 }
 const runningDialog = () => modal.open && !!$('filingDesk')
 function archiveDesk() {
+  s.registry.visited = true
   const a = s.registry
-  const [name, need, copy] = nextStudy(a)
+  const [name, , copy] = nextStudy(a),
+    { files: need, cash } = invoice(a),
+    bill = need + ' records' + (cash ? ' + $' + cash : '')
   const report = reports[a.forecast % reports.length]
   const costs = (kind, label, cost) =>
     cost == null ? '' : button(kind, label + '<small>$' + cost + '</small>')
@@ -874,13 +930,13 @@ function archiveDesk() {
  <div class="filecount"><b id="stored"></b><span id="clerks"></span></div>
  <progress id="filebar" aria-label="Records filed" max="${capacity(a)}"></progress>
  <div class="spread fine"><span id="inbox"></span><span id="eta"></span></div>
- <article><small>${a.level === 4 ? 'Advance report ' + pad(a.forecast + 1) : 'Study ' + (a.level + 1) + ' / 4'} · ${need ? need + ' records' : 'First report included'}</small>
+ <article><small>${a.level === 4 ? 'Advance report ' + pad(a.forecast + 1) : 'Study ' + (a.level + 1) + ' / 4'} · ${need ? bill : 'First report included'}</small>
  <h3>${a.level === 4 ? report[0] : name}</h3><p>${a.level === 4 ? report[1] : copy}</p>
- ${a.level === 4 ? button('report', 'Return 40 early', true, 0) + button('report', 'Collect $' + fmt(m.rates(s).fee * 80, 2) + ' in advance', false, 1) : button('study', 'Research · ' + need + ' records', true, a.level)}
+ ${a.level === 4 ? button('report', 'Return 40 early', true, 0) + button('report', 'Collect $' + fmt(m.rates(s).fee * 80, 2) + ' in advance', false, 1) : button('study', 'Research · ' + bill, true, a.level)}
  </article>
  <div class="spread fine"><b id="budget"></b><span>${a.staff} clerk${a.staff === 1 ? '' : 's'} · ${fmt(a.found)} unusual finds</span></div>
- ${costs('shelf', 'Expand to ' + drawers[a.shelf + 1] + ' records', cabinetCosts[a.shelf])}
- ${costs('staff', 'Hire a clerk', clerkCosts[a.staff - 1])}
+ ${costs('shelf', 'Expand to ' + drawers[a.shelf + 1] * a.space + ' records', price(a, 'shelf'))}
+ ${costs('staff', 'Hire a clerk', price(a, 'staff'))}
  ${a.level ? button('methods', 'Line · ' + methods[a.method][0]) : '<p class="fine">Every return leaves a slip. Clerks file them even while you’re away. Research spends filed records.</p>'}
  </section>` + button('close', 'Back to blueprint'),
     'Office 07 · Filing and research',
@@ -889,7 +945,7 @@ function archiveDesk() {
 }
 function updateRegistry() {
   const a = s.registry
-  const [, need] = nextStudy(a)
+  const { files: need, cash } = invoice(a)
   $('stored').textContent = a.files + ' / ' + capacity(a) + ' filed'
   $('filebar').value = a.files
   $('clerks').textContent = filing(a) + '/min'
@@ -897,7 +953,9 @@ function updateRegistry() {
   $('budget').textContent = money(s.cash) + ' available'
   $('eta').textContent =
     a.files >= need
-      ? 'Ready'
+      ? ready(s)
+        ? 'Ready'
+        : 'Need $' + cash
       : capacity(a) < need
         ? 'Expand storage'
         : !a.slips
@@ -907,12 +965,12 @@ function updateRegistry() {
     const kind = el.dataset.do
     el.disabled =
       kind === 'shelf'
-        ? s.cash < cabinetCosts[a.shelf]
+        ? s.cash < price(a, 'shelf')
         : kind === 'staff'
-          ? s.cash < clerkCosts[a.staff - 1]
+          ? s.cash < price(a, 'staff')
           : kind === 'methods'
             ? false
-            : a.files < need
+            : !ready(s)
   }
 }
 function lineSettings(id = s.registry.method) {
@@ -928,7 +986,7 @@ function lineSettings(id = s.registry.method) {
     .join('')
   dialog(
     'Line settings',
-    `<div id="methods">${choices}</div><p>${desc}</p>` +
+    `<div id="methods">${choices}</div><p>${id === 4 ? (s.book.laws.includes(20) ? 'Already active with all settings.' : s.book.region ? 'Double depot capacity and gain eight offline hours. Fees fall 15%.' : desc) : desc}</p>` +
       row('Steady returns', fmt(r.speed) + '/min') +
       row('Base fees', '$' + fmt(r.income, 2) + '/min') +
       row('Filing speed', filing({ ...a, method: id }) + '/min') +
@@ -969,7 +1027,7 @@ function plans() {
       const next = m.fitted(s, i) ? 1 : 0
       const owned = m.fitted(s, i, next)
       const rule = m.requirement(s, i, next)
-      const cost = m.cashFor(i, next)
+      const cost = m.cashFor(i, next, s)
       const status = owned
         ? 'Review fittings'
         : rule || (!cost ? 'Ready' : money(cost) + (s.cash >= cost ? ' · Ready' : ''))
@@ -978,7 +1036,10 @@ function plans() {
     .join('')
   dialog(
     'Plans',
-    button('goal', 'Next · ' + p.title, true) + ready + button('rates', 'Compare station rates'),
+    button('goal', 'Next · ' + p.title, true) +
+      ready +
+      button('career', 'Charter and Museum') +
+      button('rates', 'Compare station rates'),
     'Blueprint directory',
   )
 }
@@ -1001,19 +1062,14 @@ function trainDialog(feedback = '') {
   )
 }
 function retirement() {
-  if (!m.reformable(s)) return
-  dialog(
-    'Reform the Bureau?',
-    `<p>Keep your automated line, all case progress and permanent bonuses. Next time, start with 30 returns, $20, and another 30% of base speed.</p><p>Clear current funds, fittings, connections, studies, mail and the Records Department, including its line settings. Your railway will receive a new timetable.</p>` +
-      button('reform', 'Sign the order', true) +
-      button('close', 'Keep this office'),
-    'Personnel · Career ' + (s.career + 1),
-  )
+  charterUI.review()
 }
 function directory() {
   dialog(
     'Departments',
-    '<p class="fine">First wins pay 105 seconds of returns and a permanent +0.5% of base speed. Play any unlocked department.</p>' +
+    '<p class="fine">First wins pay ' +
+      Math.round(m.caseSeconds(s)) +
+      ' seconds of returns and a permanent +0.5% of base speed. Play any unlocked department.</p>' +
       games
         .map(([name, , kind], i) =>
           m.department(s, i)
@@ -1038,14 +1094,17 @@ function settings() {
     button('sound', 'Sound · ' + (s.sound ? 'On' : 'Off')) +
       button('motion', 'Motion · ' + (moving() ? 'On' : 'Off')) +
       button('notes', 'Correspondence') +
-      (m.active(s) ? button('rates', 'Return line') : '') +
+      (m.active(s)
+        ? button('career', 'Charter and Museum') +
+          button('rates', s.book.region ? 'Regional routes' : 'Return line')
+        : '') +
       '<p class="fine">' +
       status +
       '</p>' +
       button('switch', replay ? 'Return to my office' : 'Try opening in a separate save') +
       button('reset', replay ? 'Restart opening replay' : 'Restart playtest') +
       button('close', 'Back to work', true) +
-      '<p class="fine">Bureau · Blueprint 6.0 · Preview 3</p>',
+      '<p class="fine">Bureau · Blueprint 6.0 · Preview 4</p>',
     'Municipal works',
   )
 }
@@ -1053,7 +1112,13 @@ function doAction(cmd, id) {
   if (hold || (cases.playing && cmd !== 'close')) return
   advance()
   if (cmd !== 'primary' && s.sound) sound.chime(390)
-  if (['goto', 'goal', 'branch', 'game', 'reform'].includes(cmd)) modal.close()
+  if (charterUI.act(cmd, id)) return
+  if (regionUI.act(cmd, id)) {
+    updateMeters()
+    save()
+    return
+  }
+  if (['goto', 'goal', 'branch', 'game'].includes(cmd)) modal.close()
   switch (cmd) {
     case 'object':
       if (!m.active(s) && !m.due(s)) file()
@@ -1097,7 +1162,7 @@ function doAction(cmd, id) {
       } else if (cmd === 'method') {
         modal.close()
         focus(1)
-        map.install(1)
+        if (!s.book.region) map.install(1)
         toast(methods[id][0] + ' · Line updated')
       } else if (cmd === 'study' && id === 0) lineSettings()
       else archiveDesk()
@@ -1184,13 +1249,6 @@ function doAction(cmd, id) {
         )
       break
     }
-    case 'reform':
-      checkpoint()
-      if (m.reform(s)) {
-        focus(1, true, true)
-        toast('New charter filed. The glove is back.')
-      }
-      break
     case 'sound':
       s.sound = !s.sound
       if (!s.sound) sound.mute()
@@ -1252,7 +1310,7 @@ function wake() {
           (r.links ? row('Rail connections', fmt(r.links)) : '') +
           (r.discovery ? '<p>Research complete.</p>' : '') +
           button('goal', m.priority(s).title, true) +
-          (m.visible(s, 6) && !s.registry.visited && m.priority(s).id !== 6
+          (!s.book.region && m.visible(s, 6) && !s.registry.visited && m.priority(s).id !== 6
             ? button('goto', 'Visit the new Records Department', false, 6)
             : '') +
           button('close', 'Back to work'),
@@ -1273,6 +1331,7 @@ setInterval(() => {
   const r = advance()
   if (!cases.playing && m.active(s)) {
     if (runningDialog()) updateRegistry()
+    if (modal.open) charterUI.update()
     if (modal.open && $('methodFunds')) {
       $('methodFunds').textContent = money(s.cash)
       const fund = modal.querySelector('[data-do="method"]')
@@ -1282,10 +1341,13 @@ setInterval(() => {
     }
     if (r.n || r.discovery || r.filed || r.backlog) {
       render()
-      map.draw()
-    } else if (s.study || tree) detail()
-    lineStatus()
-    if (moving()) map.start()
+      if (!s.book.region) map.draw()
+    } else if (!s.book.region && (s.study || tree)) detail()
+    if (s.book.region) regionUI.update()
+    else {
+      lineStatus()
+      if (moving()) map.start()
+    }
   }
   if (s.at - lastAt > 4500) {
     save()

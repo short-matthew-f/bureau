@@ -1,0 +1,352 @@
+#works #career {
+  border-left: 1px solid #bcc1b8;
+  color: #124064;
+  min-width: 56px;
+  white-space: nowrap;
+}
+#works #career.new {
+  background: #ffdb87;
+}
+#works #footer #goal {
+  min-width: 0;
+  line-height: 1.23;
+}
+body:not(.inCase) dialog:has(.charterTree, .gallery, .reform-receipt, .revelation) {
+  width: min(480px, 96vw);
+  padding: 7px 14px 14px;
+}
+body:not(.inCase) dialog h3 {
+  font: 700 22px/1.15 Cond;
+  margin: 6px 0 4px;
+}
+body:not(.inCase) dialog .order {
+  background: #f4edde;
+  padding: 10px 12px;
+  margin: 8px 0;
+  border-left: 3px solid #b17824;
+}
+.order p,
+.artifact p,
+.projectinfo p {
+  font-size: 14px;
+  margin: 4px 0;
+  line-height: 1.32;
+}
+.order p:empty {
+  display: none;
+}
+.order progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #0c7672;
+}
+.order .spread {
+  font-size: 13px;
+}
+.sealrow,
+.branchbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #d4ecfa;
+  background: #092943;
+  gap: 5px;
+}
+.sealrow {
+  padding: 10px;
+  font: 12px Mono;
+}
+.sealrow b,
+.branchbar b {
+  color: #ffcd64;
+  font: 700 20px Cond;
+}
+.branchbar button {
+  background: transparent;
+  color: #e7f6ff;
+  font: 28px Cond;
+  width: 46px;
+}
+.blueprint,
+#district {
+  background-color: #103f67;
+  background-image:
+    linear-gradient(#94bad21b 1px, transparent 1px),
+    linear-gradient(90deg, #94bad21b 1px, transparent 1px),
+    linear-gradient(#94bad213 1px, transparent 1px),
+    linear-gradient(90deg, #94bad213 1px, transparent 1px);
+  background-size:
+    64px 64px,
+    64px 64px,
+    16px 16px,
+    16px 16px;
+  color: #d8f0ff;
+}
+.orders,
+.routeModes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.routeModes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.orders button,
+.routeModes button {
+  padding: 6px;
+  border: 1px solid #608097;
+  border-radius: 1px;
+  font: 600 13px/1.22 DM;
+}
+.orders button[aria-pressed='true'],
+.routeModes button[aria-pressed='true'] {
+  background: #103453;
+  color: #ffcd64;
+}
+.reform-receipt {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 7px 10px;
+  font-size: 13px;
+  line-height: 1.38;
+  padding: 8px;
+  background: #e8eee6;
+  border-left: 2px solid #357866;
+}
+.reform-receipt b {
+  font: 12px Mono;
+  text-transform: uppercase;
+  color: #30556a;
+}
+.charterTree {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px 14px;
+  padding: 8px 10px;
+}
+.charterTree svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  stroke: #9cddda;
+  stroke-width: 0.5;
+  fill: none;
+}
+.charterTree .step {
+  background: #0a2a44;
+  color: #c2d5e1;
+  border: 1px dashed #91adc2;
+  border-radius: 2px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.18;
+  font-size: 13px;
+  font-weight: bold;
+  padding: 4px 3px;
+}
+.charterTree .step small {
+  color: inherit;
+  font: 11px Mono;
+}
+.charterTree .step0,
+.charterTree .step5,
+.charterTree .step6 {
+  grid-column: 1/3;
+  width: 62%;
+  justify-self: center;
+}
+.charterTree .step.open {
+  border: 1px solid #ffcb5c;
+  color: #ffcb5c;
+}
+.charterTree .step.done {
+  background: #b7e5da;
+  color: #06253b;
+  border: 1px solid #fff;
+}
+.charterTree .step[aria-pressed='true'],
+.gallery [aria-pressed='true'] {
+  outline: 2px solid #ffcb5c;
+  outline-offset: 2px;
+}
+.projectinfo {
+  margin-top: 10px;
+}
+.projectinfo b {
+  font: 700 21px Cond;
+}
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+.gallery button {
+  border-radius: 1px;
+  border: 1px solid #5894b1;
+  padding: 6px 2px;
+  background: #0b324f;
+  color: #ffcf6a;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gallery button small {
+  font-size: 12px;
+  line-height: 1.13;
+  min-height: 2.25em;
+  color: #deefff !important;
+}
+.gallery svg {
+  width: clamp(42px, 9svh, 83px);
+  max-width: 96%;
+}
+.gallery .missing svg {
+  color: #88b5d0;
+  opacity: 0.47;
+  stroke-dasharray: 3 2;
+}
+.artifact {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 12px 0;
+}
+.artifact > svg {
+  width: 74px;
+  flex-shrink: 0;
+  color: #17557b;
+}
+.revelation {
+  overflow: hidden;
+  position: relative;
+}
+.revelation svg {
+  display: block;
+  width: 100%;
+  max-height: 49svh;
+}
+.revelation .world {
+  transform-origin: 200px 220px;
+  animation: withdraw 4.7s cubic-bezier(0.32, 0, 0.14, 1) both;
+  fill: none;
+  stroke: #bbdcf0;
+  stroke-width: 1.7;
+}
+.revelation .spurs {
+  stroke-dasharray: 7 5;
+  stroke: #87aeca;
+}
+.revelation text {
+  fill: #ffd166;
+  text-anchor: middle;
+  stroke: none;
+  font: 12px Mono;
+}
+.revelation .bluebox {
+  fill: #082842;
+}
+@keyframes withdraw {
+  0%,
+  7% {
+    transform: scale(4.45);
+  }
+  65% {
+    transform: scale(1.45) rotate(-3deg);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+#district {
+  height: clamp(360px, calc(100svh - 399px), 580px);
+  touch-action: none;
+  overflow: hidden;
+}
+#district svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#district .bed,
+#district .rail {
+  stroke-width: 15;
+  stroke: #082742;
+  fill: none;
+}
+#district .rail {
+  stroke: #add4da;
+  stroke-dasharray: 3 4;
+  stroke-width: 10;
+}
+#district .stop {
+  cursor: pointer;
+  fill: #082842;
+  stroke: #8ddad6;
+  stroke-width: 2;
+}
+#district .landmark {
+  stroke: #bde7f2;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  fill: none;
+}
+#district .ring {
+  stroke-dasharray: 3 4;
+  stroke-width: 1;
+}
+#district text {
+  fill: #f1faff;
+  stroke: none;
+  font: 700 18px DM;
+  text-anchor: middle;
+}
+#district .stat {
+  fill: #b2ebe1;
+  font: 13px Mono;
+}
+#district .stop.selected,
+#district .selected .landmark {
+  stroke: #ffd065;
+}
+#district .selected text {
+  fill: #ffd065;
+}
+#works.regional #places button {
+  font-size: 13px;
+}
+@media (min-width: 730px), (orientation: landscape) and (min-width: 540px) and (max-height: 540px) {
+  #district {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+  }
+}
+@media (max-width: 360px) {
+  .charterTree .step {
+    font-size: 12px;
+  }
+  .gallery button small {
+    font-size: 11px;
+  }
+  .sealrow {
+    flex-wrap: wrap;
+  }
+  #works #footer button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+}
+body.still .revelation .world {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .revelation .world {
+    animation: none;
+  }
+}

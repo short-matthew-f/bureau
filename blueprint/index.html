@@ -5,7 +5,7 @@
     <base href="../" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#092943" />
-    <meta name="bureau-version" content="6.0-preview.3" />
+    <meta name="bureau-version" content="6.0-preview.4" />
     <title>The Blueprint · Bureau of Lost &amp; Found</title>
     <link rel="manifest" href="blueprint/manifest.webmanifest" />
     <link rel="icon" href="brand.svg" type="image/svg+xml" />
@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="games.css" />
     <link rel="stylesheet" href="blueprint/desk.css" />
+    <link rel="stylesheet" href="blueprint/charter.css" />
   </head>
   <body>
     <div id="works">
@@ -56,6 +57,7 @@
           role="img"
           aria-label="Bureau floor plan with conveyors connecting the service stations. Use the location buttons to visit each area."
         ></canvas>
+        <div id="district" hidden></div>
         <div id="nodes" hidden>
           <button data-do="choose" data-id="0"></button
           ><button data-do="choose" data-id="1"></button>
@@ -80,6 +82,7 @@
       </div>
       <div id="footer">
         <button data-do="goal" id="goal"></button
+        ><button data-do="career" id="career" hidden>Charter</button
         ><button data-do="cases" id="cases" hidden></button>
       </div>
     </div>

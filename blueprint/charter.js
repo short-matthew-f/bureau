@@ -1,0 +1,306 @@
+import * as c from './career.js'
+import * as m from './model.js'
+import { engraving, plates, sets, exhibit } from './museum.js'
+import { fmt, pad } from '../ui.js'
+
+const exact = (n) => Math.floor(n).toLocaleString('en-US')
+const choice = (cmd, id, html, sel = false) =>
+  `<button data-do="${cmd}" data-id="${id}" aria-pressed="${sel}">${html}</button>`
+export function office(s, { dialog, button, row, modal, save, render, sound, overview, sign }) {
+  const b = () => s.book
+  let order = 0,
+    branch = 0,
+    node = 0,
+    caseId = 0,
+    plate = 0
+  const bonusText = () =>
+    c.mandateBonus(s)
+      ? 'Bonus included.'
+      : 'Optional bonus still open. ' + c.mandates[b().order][2] + ' ' + c.mandateProgress(s) + '.'
+  const shortcut = () =>
+    !c.mandateBonus(s) && [2, 3, 4].includes(b().order) && m.visible(s, 6)
+      ? button('registry', 'Continue in Records')
+      : !c.mandateBonus(s) && b().order === 5 && b().region
+        ? button('network', 'Inspect depots')
+        : ''
+  const heading = () => b().seals + ' Seals · ' + b().laws.length + '/35 projects'
+  function home() {
+    const d = b(),
+      [title, desc, bonus] = c.mandates[d.order]
+    const pending = d.found.length - d.display.length
+    const earned = c.mandateBonus(s)
+    const need = m.target(s)
+    dialog(
+      s.book.region ? 'Regional Operations' : 'Bureau Charter',
+      `<section class="order"><small>${s.book.region ? 'Superintendent' : 'Municipal clerk'} · Run ${s.career + 1}</small><h3>${title}</h3><p>${desc}</p>
+    <progress value="${s.n}" max="${need}" aria-label="Returns toward reform"></progress><div class="spread">${exact(s.n)} / ${exact(need)} returns <b>+${c.award(s)} Seals</b></div>
+    <p>${d.order ? (earned ? '✓ Bonus met' : 'Bonus · +' + (c.has(s, 34) ? 4 : 2) + ' Seals') + ' · ' + bonus + ' ' + c.mandateProgress(s) : ''}</p>
+    <p>${d.region ? 'Meet the three town quotas and the return target.' : 'Open Historical Returns and meet your target. Promotion at reform ' + Math.max(3, s.career + 1) + '.'}</p></section>` +
+        (m.reformable(s) ? button('review', 'Review reform', true) : '') +
+        shortcut() +
+        button(
+          'charter',
+          'Charter projects <small>' + d.seals + ' Seals</small>',
+          s.career > 0 && !m.reformable(s),
+        ) +
+        button(
+          'museum',
+          'Museum <small>' + d.display.length + '/36 · ' + pending + ' new</small>',
+        ) +
+        (s.career
+          ? button('logbook', 'Reform history')
+          : '<p>Earn five Seals with your first reform. Inspect a branch to plan your next office.</p>') +
+        button('close', 'Back to work'),
+      heading(),
+    )
+  }
+  function history() {
+    dialog(
+      'Reform history',
+      `<p>${b().finished.length}/6 Mandate bonuses earned. The register keeps your ten latest reforms.</p>` +
+        b()
+          .history.map(([id, n, v]) => row(c.mandates[id][0], fmt(n, 0) + ' · +' + v))
+          .join('') +
+        (b().history.length < s.career && b().history.length < 10
+          ? '<p>Previous reforms credited at five Seals each.</p>'
+          : '') +
+        button('career', 'Back to Charter'),
+      heading(),
+    )
+  }
+  function projects() {
+    const n = c.nodes[node],
+      owned = c.has(s, node),
+      locked = n.needs.filter((id) => !c.has(s, id))
+    const tree = c.nodes
+      .slice(branch * 7, branch * 7 + 7)
+      .map((p, j) => {
+        const id = branch * 7 + j,
+          done = c.has(s, id),
+          ready = p.needs.every((k) => c.has(s, k))
+        return `<button data-do="project" data-id="${id}" aria-pressed="${id === node}" class="step step${j} ${done ? 'done' : ready ? 'open' : ''}">${p.name}<small>${done ? '✓' : p.cost + ' S'}</small></button>`
+      })
+      .join('')
+    const label = owned
+      ? 'Ratified'
+      : locked.length
+        ? 'Needs ' + locked.map((id) => c.nodes[id].name).join(' + ')
+        : n.cost > b().seals
+          ? 'Need ' + (n.cost - b().seals) + ' more Seals'
+          : 'Ratify · ' + n.cost + ' Seals'
+    dialog(
+      'Permanent Charter',
+      `<div class="branchbar">${choice('section', (branch + 4) % 5, '‹')}<b>${pad(branch + 1)} · ${c.branches[branch]}</b>${choice('section', (branch + 1) % 5, '›')}</div>
+  <div class="charterTree blueprint">
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 8V19H25V61H50V90M50 19H75V61H50"/></svg>${tree}</div>
+  <div class="projectinfo"><b>${n.name}</b><p>${n.desc}</p></div>
+  <button data-do="ratify" data-id="${node}" class="wide primary" ${owned || locked.length || n.cost > b().seals ? 'disabled' : ''}>${label}</button>` +
+        button('career', 'Back to Charter'),
+      heading(),
+    )
+  }
+  function museum() {
+    const d = b(),
+      [name, desc, hint] = plates[plate],
+      known = d.found.includes(plate)
+    const grid = plates
+      .slice(caseId * 6, caseId * 6 + 6)
+      .map(([title], k) => {
+        const i = caseId * 6 + k,
+          found = d.found.includes(i)
+        return choice(
+          'plate',
+          i,
+          engraving(i) + '<small>' + (found ? title : '№ ' + pad(i + 1)) + '</small>',
+          plate === i,
+        ).replace('<button', '<button class="' + (found ? 'known' : 'missing') + '"')
+      })
+      .join('')
+    dialog(
+      'Unclaimed property',
+      `<div class="branchbar">${choice('collection', (caseId + 5) % 6, '‹')}<b>${pad(caseId + 1)} · ${sets[caseId][0]}</b>${choice('collection', (caseId + 1) % 6, '›')}</div>
+  <div class="gallery blueprint">${grid}</div>
+  <section class="artifact">${engraving(plate)}<div><small>Accession ${pad(plate + 1)}</small><h3>${known ? name : 'Unrecovered'}</h3><p>${known ? desc : hint}</p></div></section>
+  <p class="fine">${known ? 'Found · ' + hint + ' ' : ''}Each displayed item adds 1% to output. ${c.set(s, caseId) ? '✓ Set complete' : 'Full set'} · ${sets[caseId][1]}.</p>` +
+        (d.found.length > d.display.length
+          ? button(
+              'exhibit',
+              'Display all new finds · ' + (d.found.length - d.display.length),
+              true,
+            )
+          : '') +
+        button('career', 'Back to Charter'),
+      d.display.length + '/36 displayed · ' + d.found.length + ' recovered',
+    )
+  }
+  function review() {
+    if (!m.reformable(s)) return
+    order = 0
+    if (s.career) {
+      offer()
+      return
+    }
+    const snapshot = overview()
+    dialog(
+      'Office of the Permanent Secretary',
+      `<div class="revelation blueprint">
+  <svg viewBox="0 0 400 450" aria-hidden="true"><g class="world">
+  <path class="spurs" d="M-60 390H75V70H330V375H200V42M75 220H480M0 338H400"/>
+  ${[
+    [75, 70, 'Northwick'],
+    [330, 70, 'Bellhaven'],
+    [75, 220, 'Dunmere'],
+    [330, 220, 'Archives'],
+    [75, 375, '1907'],
+    [200, 375, 'UNBUILT'],
+    [330, 375, '2091'],
+  ]
+    .map(
+      ([x, y, label], i) =>
+        `<g transform="translate(${x} ${y})"><rect x="-40" y="-29" width="80" height="55" class="bluebox"/><path d="M-23 12h46M-20 7h40v-15h-40zM-24-8l24-13 24 13zM-12-8V7M0-8V7M12-8V7"/><text y="44">${label}</text></g>`,
+    )
+    .join('')}
+  <image href="${snapshot}" x="150" y="168" width="100" height="104" preserveAspectRatio="xMidYMid slice"/>
+  <rect x="150" y="168" width="100" height="104" fill="none" stroke="#ffcb5c"/><text x="200" y="292">YOUR OFFICE</text></g></svg></div>
+  <p class="note">Your office has been operating without authorization since 1894. Fortunately, your application was submitted tomorrow.<br>— Margaret</p>` +
+        button('offers', 'Review the new Charter', true),
+      'Memorandum · 01',
+    )
+  }
+  function offer() {
+    const next = m.preview(s, order)
+    if (!next) return
+    const d = b(),
+      promotion = !d.region && next.book.region
+    const [name, desc, bonus] = c.mandates[order]
+    const kept = next.fits
+      .map((r, i) => (r[0] === -1 ? '' : m.trees[i][0][r[0]][0]))
+      .filter(Boolean)
+    const options = c
+      .choices(s)
+      .map((i) =>
+        choice('order', i, (d.finished.includes(i) ? '✓ ' : '') + c.mandates[i][0], order === i),
+      )
+      .join('')
+    dialog(
+      promotion ? 'Promote to Superintendent' : 'Reform the Bureau?',
+      `<div class="sealrow"><b id="earnedSeals">+${c.award(s)} Seals</b><span>${d.seals} → <span id="nextSeals">${next.book.seals}</span> · +30% base speed</span></div>
+   ${d.order ? '<p class="fine" id="mandateBonus">' + bonusText() + '</p>' + shortcut() : ''}
+   <h3>Choose the next Mandate</h3><div class="orders">${options}</div>
+   <section class="order"><b>${name}</b><p>${desc}</p>${order ? '<small>Bonus · +' + (c.has(s, 34) ? 4 : 2) + ' Seals</small><p>' + bonus + '</p>' : ''}</section>
+   <div class="reform-receipt">
+   <b>Start</b><span><span id="nextBudget">${'$' + exact(next.cash)}</span>, ${next.n} returns, ${fmt(m.rates(next).speed)}/min. Target ${exact(m.target(next))}. Works offline for ${m.limit(next) / 3600}h.${next.book.region ? ' ' + c.fleet(next.book.region) + ' trains across three towns. Municipal sorting runs itself.' : ' Your automated line runs immediately.'}</span>
+   <b>Keep</b><span>All ten departments and case progress, ${d.laws.length} Charter projects, <span id="nextFinds">${next.book.found.length}</span> finds and lifetime returns.${kept.length ? ' Retained fittings · ' + kept.join(', ') + '.' : ''}</span>
+   <b>Reset</b><span>${d.region ? 'Trains and depots' : 'Other fittings and queue'}, cash and research.${d.region ? ' Routing returns to All stops.' : next.trains.length === 3 ? ' Timetable stays certified.' : ' Timetable resets.'} Records restart with <span id="nextFiles">${next.registry.files}</span> files, ${next.registry.staff} clerk${next.registry.staff === 1 ? '' : 's'} and ${next.registry.level} studies.</span>
+   </div>` +
+        button('reform', promotion ? 'Sign promotion' : 'Sign reform', true, order) +
+        button('close', 'Keep this office'),
+      'Reform ' + pad(s.career + 1) + ' · ' + exact(s.n) + ' returns',
+    )
+  }
+  function update() {
+    if (!modal.open || !modal.querySelector('#earnedSeals')) return
+    const next = m.preview(s, order)
+    const write = (id, value) => {
+      const el = document.getElementById(id)
+      if (el && el.textContent !== String(value)) el.textContent = value
+    }
+    write('earnedSeals', '+' + c.award(s) + ' Seals')
+    write('nextSeals', next.book.seals)
+    write('nextBudget', '$' + exact(next.cash))
+    write('nextFiles', next.registry.files)
+    write('nextFinds', next.book.found.length)
+    if (b().order) write('mandateBonus', bonusText())
+  }
+  function signed(promotion) {
+    const d = b()
+    const next = c.mandates[d.order]
+    dialog(
+      promotion ? 'Regional Operations' : 'Charter ratified',
+      `<section class="order"><b>${next[0]}</b><p>${next[1]}</p></section><p>${promotion ? 'Municipal sorting runs automatically. Assign trains to cover each town. When a depot fills, expand it or move its spare train.' : 'Margaret has filed your application in the order it will be received.'}</p>` +
+        button('charter', 'Spend Seals · ' + d.seals, true) +
+        button('museum', 'Museum · ' + d.found.length + ' finds') +
+        button('close', d.region ? 'Run the network' : 'Start the line'),
+      'Reform ' + pad(s.career) + ' · +' + d.history[0][2] + ' Seals',
+    )
+  }
+  function act(cmd, id) {
+    switch (cmd) {
+      case 'career':
+        home()
+        break
+      case 'logbook':
+        history()
+        break
+      case 'review':
+        review()
+        break
+      case 'offers':
+        offer()
+        break
+      case 'order':
+        order = id
+        offer()
+        break
+      case 'museum': {
+        const i = b().found.find((k) => !b().display.includes(k))
+        if (i != null) {
+          plate = i
+          caseId = Math.floor(i / 6)
+        }
+        museum()
+        break
+      }
+      case 'collection':
+        caseId = id
+        plate = id * 6
+        museum()
+        break
+      case 'plate':
+        plate = id
+        museum()
+        break
+      case 'exhibit':
+        if (exhibit(s)) {
+          sound.chime(880)
+          render()
+          museum()
+        }
+        break
+      case 'charter':
+        projects()
+        break
+      case 'section':
+        branch = id
+        node = id * 7
+        projects()
+        break
+      case 'project':
+        node = id
+        projects()
+        break
+      case 'ratify':
+        if (c.buy(s, id)) {
+          m.inspect(s)
+          sound.knock('metal')
+          render()
+          projects()
+        }
+        break
+      case 'reform': {
+        const before = b().region
+        if (id === order && sign(order)) {
+          branch = 0
+          node = 0
+          signed(!before && b().region)
+        }
+        break
+      }
+      default:
+        return false
+    }
+    save()
+    return true
+  }
+  return { review, act, update }
+}

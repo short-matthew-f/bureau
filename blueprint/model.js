@@ -1,3 +1,5 @@
+import { discover } from './museum.js'
+import * as life from './career.js'
 import * as files from './records.js'
 import { postOffice } from '../mail.js'
 import { timetable, service } from '../rail.js'
@@ -189,9 +191,11 @@ const prices = [
   [110, 500],
   [0, 950],
 ]
-export const cashFor = (id, tier) => prices[id][tier]
+export const cashFor = (id, tier, s) =>
+  Math.ceil(prices[id][tier] * (s && life.has(s, 4) ? 0.8 : 1))
 export function fresh(at = Date.now()) {
   return {
+    book: life.charter(),
     v: 2,
     queue: 0,
     backlog: false,
@@ -240,6 +244,7 @@ export function restore(raw) {
     s.offset = s.auto === 3 || s.stage === 5 ? 0 : 65
     s.v = 2
   }
+  if (!('book' in s)) s.book = life.charter(s.career)
   s.access ??= Array(6).fill(false)
   if (!('registry' in s)) {
     s.registry = files.registry()
@@ -253,6 +258,7 @@ export function restore(raw) {
   if (
     !list(s.access, 6, (x) => typeof x === 'boolean') ||
     s.v !== 2 ||
+    !life.valid(s) ||
     !files.valid(s.registry) ||
     !num(s.queue) ||
     s.queue > tray ||
@@ -287,17 +293,27 @@ export function restore(raw) {
       (!num(s.study.left) || ![0, 1].includes(s.study.option) || ![0, 1].includes(s.study.tier)))
   )
     throw Error('Invalid blueprint')
+  life.sync(s)
+  if (!files.valid(s.registry)) throw Error('Invalid cabinet')
   return s
 }
 export const due = (s) => s.auto < 3 && s.n === project(s).at
 export const fitted = (s, i, tier = 0) => (i === 6 ? visible(s, 6) : s.fits[i][tier] !== -1)
 export const active = (s) => s.auto === 3
 export const limit = (s) =>
-  ((s.fits[4][1] === 1 ? 24 : 12) + (s.registry.method === 4 ? 8 : 0)) * 3600
+  ((s.fits[4][1] === 1 ? 24 : 12) +
+    (s.registry.method === 4 || life.has(s, 20) ? 8 : 0) +
+    4 * life.has(s, 21) +
+    12 * (s.book.order === 3) +
+    6 * life.set(s, 3)) *
+  3600 *
+  (life.has(s, 27) ? 2 : 1)
 export const tray = 4
 export const rush = (s) => active(s) && !s.career && !fitted(s, 1) && s.n >= gate(s, 14)
-export const assistSize = (s) => (s.registry.method === 4 ? 5 : 1)
+export const assistSize = (s) =>
+  (s.registry.method === 4 || life.has(s, 20) ? 5 : 1) + 3 * life.has(s, 23)
 export function visible(s, i) {
+  if (s.book.region) return i === 6
   if (i < 3) return i < s.auto || (i === s.auto && due(s))
   if (!active(s)) return false
   if (i === 6) return fitted(s, 1) && s.n >= gate(s, 40)
@@ -309,11 +325,22 @@ export const caseGates = [3, 3, 2, 3, 4, 0, 0, 2, 5, 5]
 export const department = (s, i) => active(s) && (s.access[caseGates[i]] || fitted(s, caseGates[i]))
 export const wins = (s) => s.wins.reduce((sum, n) => sum + n, 0)
 export function rates(s, method = s.registry.method) {
+  if (s.book.region) return life.routes(s, method)
+  const mult = life.factors(s)
   const [a, b, c, d, e, f] = s.fits
   const caps = [
-    (a[0] === 0 ? 14 : 8) * (a[1] === 0 ? 2 : 1),
-    [rush(s) ? 8 : 4, 8, 3][b[0] + 1] * (b[1] === 0 ? 2 : 1),
-    (c[0] === 0 ? 12 : 6) * (c[1] === 0 ? 2 : 1) * (method === 4 ? 2 : 1),
+    (a[0] === 0 ? 14 : 8) *
+      (life.has(s, 2) ? 1.5 : 1) *
+      (s.book.order === 1 ? 3 : 1) *
+      (a[1] === 0 ? 2 : 1),
+    [rush(s) ? 8 : 4, 8, 3][b[0] + 1] *
+      (life.has(s, 1) ? 1.5 : 1) *
+      (s.book.order === 1 ? 3 : 1) *
+      (b[1] === 0 ? 2 : 1),
+    (c[0] === 0 ? 12 : 6) *
+      (c[1] === 0 ? 2 : 1) *
+      (method === 4 || life.has(s, 20) ? 2 : 1) *
+      (life.has(s, 22) ? 1.5 : 1),
   ]
   const fee =
     ((b[0] === 1 ? 3 : 1) + (a[0] === 1 ? 0.5 : 0) + (c[0] === 1 ? 1 : 0)) *
@@ -324,11 +351,13 @@ export function rates(s, method = s.registry.method) {
     (e[1] === 1 ? 1.5 : 1) *
     (f[0] === 1 ? 3 : 1) *
     (f[1] === 1 ? 2 : 1) *
-    [1, 0.65, 1.8, 1, 0.85][method]
+    [1, 0.65, 1.8, 1, life.has(s, 20) ? 1 : 0.85][method] *
+    mult.fee
   const base = Math.min(...caps)
   const schedule = s.trains.length === 3
   const speed = active(s)
     ? base *
+      mult.speed *
       [1, 1.5, 0.7, 0.8, 1][method] *
       (1 + 0.3 * s.career + 0.005 * wins(s)) *
       (d[0] === 0 ? 1.5 : 1) *
@@ -353,7 +382,7 @@ export function rates(s, method = s.registry.method) {
     output,
     blocked: s.queue >= tray && input > dispatch,
     income: speed * fee,
-    link,
+    link: link * mult.rail,
     tight: caps.indexOf(base),
   }
 }
@@ -408,7 +437,7 @@ export function requirement(s, id, tier) {
 }
 export function quote(s, id, tier, option) {
   const owned = fitted(s, id, tier),
-    cost = owned ? 0 : cashFor(id, tier)
+    cost = owned ? 0 : cashFor(id, tier, s)
   const next = { ...s, fits: s.fits.map((r) => r.slice()) }
   next.fits[id][tier] = option
   const rule = requirement(s, id, tier)
@@ -421,12 +450,14 @@ export function quote(s, id, tier, option) {
     ok: !rule && s.cash >= cost && s.fits[id][tier] !== option,
   }
 }
+export const studyTime = (s, tier) =>
+  (tier ? 180 : 90) / (life.has(s, 30) ? 2 : 1) / (s.book.order === 3 ? 2 : 1)
 export function fit(s, id, tier, option) {
   if (![0, 1].includes(option) || ![0, 1].includes(tier) || !trees[id]) return false
   const p = quote(s, id, tier, option)
   if (!p.ok) return false
   s.cash -= p.cost
-  if (id === 4 && !p.owned) s.study = { tier, option, left: tier ? 180 : 90 }
+  if (id === 4 && !p.owned) s.study = { tier, option, left: studyTime(s, tier) }
   else s.fits[id][tier] = option
   return true
 }
@@ -438,7 +469,7 @@ function credit(s, n, r) {
   files.collect(s, n)
 }
 export function assist(s) {
-  if (!active(s)) return false
+  if (!active(s) || s.book.region) return false
   credit(s, assistSize(s), rates(s))
   return true
 }
@@ -485,6 +516,7 @@ export function tick(s, now = Date.now()) {
       const amount = s.part + (step * r.output) / 60
       const count = Math.floor(amount + 1e-9)
       files.fileSlips(a, step)
+      if (s.book.region) r.rates.forEach((v, i) => (s.book.region.done[i] += (v * step) / 60))
       credit(s, count, r)
       s.part = Math.max(0, amount - count)
       const queue = s.queue + ((r.input - r.output) * step) / 60
@@ -501,6 +533,7 @@ export function tick(s, now = Date.now()) {
       }
     }
   }
+  if (active(s) && s.n !== before.n) inspect(s)
   return {
     elapsed,
     dt,
@@ -513,11 +546,12 @@ export function tick(s, now = Date.now()) {
     discovery: !!before.study && !s.study,
   }
 }
+export const caseSeconds = (s) => 105 * (life.has(s, 9) ? 1.5 : 1) * (life.set(s, 4) ? 1.25 : 1)
 export function completeCase(s, id, won) {
   s.games[id] = null
   if (!won) return
   const r = rates(s),
-    count = Math.ceil(r.speed * 1.75)
+    count = Math.ceil((r.speed * caseSeconds(s)) / 60)
   const cash = s.cash
   credit(s, count, r)
   s.wins[id]++
@@ -527,9 +561,10 @@ export function train(s) {
   const i = s.trains.length,
     k = s.career + 1
   if (!fitted(s, 3) || i >= 3) return null
-  const t = service(i, k),
-    full = timetable(i, true, k),
-    early = timetable(i, false, k)
+  const roster = k + (s.book.order === 3 ? 7 : 0)
+  const t = service(i, roster),
+    full = timetable(i, true, roster),
+    early = timetable(i, false, roster)
   return { ...t, full, early }
 }
 export function certify(s, wait) {
@@ -538,10 +573,21 @@ export function certify(s, wait) {
   s.trains.push(wait)
   return true
 }
-export const target = (s) => 1000 * (s.career + 1)
-export const reformable = (s) => fitted(s, 5) && s.n >= target(s)
-export function reform(s) {
-  if (!reformable(s)) return false
+export const target = life.target
+export const reformable = (s) =>
+  s.n >= target(s) && (s.book.region ? life.covered(s) : fitted(s, 5))
+export const inspect = (s) => discover(s, life.quota, limit(s) / 3600)
+export function reform(s, order = 0) {
+  if (!reformable(s) || !life.choices(s).includes(order)) return false
+  inspect(s)
+  const old = { ...s }
+  const b = s.book
+  const award = life.award(s)
+  if (b.order && life.mandateBonus(s) && !b.finished.includes(b.order)) b.finished.push(b.order)
+  b.history.unshift([b.order, s.n, award])
+  b.history.length = Math.min(b.history.length, 10)
+  b.seals += award
+  b.order = order
   s.access = s.access.map((seen, i) => seen || fitted(s, i))
   Object.assign(s, {
     auto: 3,
@@ -559,7 +605,13 @@ export function reform(s) {
     study: null,
     trains: [],
   })
+  life.begin(s, old)
+  inspect(s)
   return true
+}
+export function preview(s, order = 0) {
+  const next = structuredClone(s)
+  return reform(next, order) ? next : null
 }
 // One recommendation at a time. A proposed task never depends on a future purchase.
 export function priority(s) {
@@ -569,6 +621,10 @@ export function priority(s) {
       title: due(s) ? project(s).name : 'Return the next item',
       action: due(s) ? 'install' : 'work',
     }
+  if (s.book.region) {
+    if (reformable(s)) return { id: 0, action: 'reform', title: 'Review regional reform' }
+    return life.regionalGoal(s)
+  }
   if (!fitted(s, 1) && s.backlog && s.n < gate(s, 30))
     return { id: 2, title: 'Inspect the mail backlog', action: 'queue' }
   if (!fitted(s, 1))
@@ -578,22 +634,22 @@ export function priority(s) {
   const a = s.registry
   if (
     visible(s, 6) &&
-    ((a.level === 3 && a.files >= 105) || (a.level === 4 && !a.forecast) || !reformable(s))
+    ((a.level === 3 && files.ready(s)) || (a.level === 4 && !a.forecast) || !reformable(s))
   ) {
     if (a.level === 4 && !a.forecast)
       return { id: 6, title: 'Read tomorrow’s claim', action: 'records', task: 'report' }
     const [name, need] = files.nextStudy(a)
     if (!a.visited && a.files < need && a.level === 0)
       return { id: 6, title: 'Follow the paper trail', action: 'records', task: 'visit' }
-    if (a.files >= need && a.level < 4)
+    if (files.ready(s) && a.level < 4)
       return { id: 6, title: 'Study · ' + name, action: 'records', task: 'study' }
-    if (files.capacity(a) < need && s.cash >= files.cabinetCosts[a.shelf])
+    if (files.capacity(a) < need && s.cash >= files.price(a, 'shelf'))
       return { id: 6, title: 'Expand record storage', action: 'records', task: 'shelf' }
     if (
       a.level >= 1 &&
       a.level < 4 &&
       a.staff < 4 &&
-      s.cash >= files.clerkCosts[a.staff - 1] &&
+      s.cash >= files.price(a, 'staff') &&
       a.slips >= 5 &&
       a.files < files.capacity(a)
     )

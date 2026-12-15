@@ -743,12 +743,12 @@ export function makeMap(s, cv, onFocus, onBuild) {
       to = detail ? 313 : 317
     const free = !m.fitted(s, i, index) && !m.requirement(s, i, index)
     const available =
-      (free && s.cash >= m.cashFor(i, index)) ||
+      (free && s.cash >= m.cashFor(i, index, s)) ||
       (!focus &&
         m.fitted(s, i) &&
         !m.fitted(s, i, 1) &&
         !m.requirement(s, i, 1) &&
-        s.cash >= m.cashFor(i, 1))
+        s.cash >= m.cashFor(i, 1, s))
     const accent = available || one ? gold : pale
     const halfW = Math.min(Math.max(116 * z, 74), Math.min(122, w / 4 - 2)),
       cx = w / 2 + (x - cam.x) * z,
