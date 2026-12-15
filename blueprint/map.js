@@ -25,6 +25,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
     tier = 0,
     tree = false
   let cam = { x: 0, y: 0, z: 1 },
+    manualView = false,
     trip = null,
     delivery = null,
     building = null,
@@ -809,7 +810,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
     if (recordsVisible !== m.visible(s, 6)) {
       recordsVisible = m.visible(s, 6)
       dimensions()
-      if (view === -1 && !trip) cam = focusPoint(-1)
+      if (view === -1 && !trip && !manualView && !fingers.size) cam = focusPoint(-1)
     }
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
     c.fillStyle = blue
@@ -905,20 +906,21 @@ export function makeMap(s, cv, onFocus, onBuild) {
     const [x, y] = zones[i]
     return { x, y: y + (plans ? 103 : 12), z: plans ? planZoom : home }
   }
-  function limit() {
-    cam.z = clamp(cam.z, fit, home * 2.8)
-    const { l, r, u, b } = bounds()
-    cam.x = clamp(cam.x, l + 150, r - 180)
-    cam.y = clamp(cam.y, u + 130, b - 76)
-  }
   function world(x, y) {
     return { x: cam.x + (x - w / 2) / cam.z, y: cam.y + (y - h / 2) / cam.z }
   }
   function anchor(point, p, z) {
-    cam.z = clamp(z, fit, home * 2.8)
-    cam.x = point.x - (p.x - w / 2) / cam.z
-    cam.y = point.y - (p.y - h / 2) / cam.z
-    limit()
+    manualView = true
+    const { l, r, u, b } = bounds()
+    // A panel resize can leave the current zoom just outside the new limits.
+    // Let the player move back into range without jumping on the next drag.
+    cam.z = clamp(z, Math.min(cam.z, fit), Math.max(cam.z, home * 2.8))
+    cam.x = clamp(point.x - (p.x - w / 2) / cam.z, l + 150, r - 180)
+    cam.y = clamp(
+      point.y - (p.y - h / 2) / cam.z,
+      Math.min(cam.y, u + 130),
+      Math.max(cam.y, b - 76),
+    )
   }
   function hit(p) {
     const a = world(p.x, p.y)
@@ -951,6 +953,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
     release()
     if (!cv.clientWidth) return
     resize(false)
+    manualView = false
     view = i
     tree = plans && i >= 0 && i !== 6
     const next = focusPoint(i, tree),
@@ -972,17 +975,22 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function resize(reset = true) {
     if (!cv.clientWidth || !cv.clientHeight) return
-    const changed = w !== cv.clientWidth || h !== cv.clientHeight
+    const oldW = w,
+      oldH = h
     w = cv.clientWidth
     h = cv.clientHeight
     dimensions()
-    if (changed) {
+    if (w !== oldW || h !== oldH) {
       ratio = Math.min(2.5, devicePixelRatio || 1)
       cv.width = Math.round(w * ratio)
       cv.height = Math.round(h * ratio)
       if (reset) {
         trip = null
-        cam = focusPoint(view, tree)
+        if (manualView || fingers.size) {
+          // A different details panel moves the lower edge of the canvas.
+          // Keep the drawing fixed to its top edge. On rotation retain the center.
+          if (w === oldW) cam.y += (h - oldH) / (2 * cam.z)
+        } else cam = focusPoint(view, tree)
       }
     }
     draw()
@@ -1135,6 +1143,8 @@ export function makeMap(s, cv, onFocus, onBuild) {
     moved = true
     double = null
     anchor(startMove.point, p, (startMove.z * p.d) / startMove.p.d)
+    // Once clamped at an edge, reversing direction should move immediately.
+    rebase()
     draw()
   })
   function endTouch(e) {
@@ -1158,7 +1168,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
         double = null
       } else double = { ...p, when: now }
     }
-    panDone()
+    if (moved) panDone()
   }
   for (const evt of ['pointerup', 'pointercancel', 'lostpointercapture'])
     cv.addEventListener(evt, endTouch)
@@ -1203,7 +1213,13 @@ export function makeMap(s, cv, onFocus, onBuild) {
       else zoom({ x: w / 2, y: h / 2 }, f)
     },
     get busy() {
-      return fingers.size > 0 || !!trip || !!delivery || performance.now() - lastTouch < 5000
+      return (
+        manualView ||
+        fingers.size > 0 ||
+        !!trip ||
+        !!delivery ||
+        performance.now() - lastTouch < 5000
+      )
     },
     get moving() {
       return !!(delivery?.follow || trip)
