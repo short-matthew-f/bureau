@@ -239,8 +239,18 @@ function focus(i, plans = false, instant = false, pan = false, level) {
   }
   if (i !== area || tree !== plans || level != null) {
     tier =
-      level ?? (i >= 0 && m.fitted(s, i) && !m.requirement(s, i, 1) && !m.fitted(s, i, 1) ? 1 : 0)
-    pick = i < 0 || i === 6 ? 0 : Math.max(0, s.fits[i][tier])
+      level ??
+      (i === 4 && s.study
+        ? s.study.tier
+        : i >= 0 && i < 6 && m.fitted(s, i) && !m.requirement(s, i, 1) && !m.fitted(s, i, 1)
+          ? 1
+          : 0)
+    pick =
+      i < 0 || i === 6
+        ? 0
+        : i === 4 && s.study?.tier === tier
+          ? s.study.option
+          : Math.max(0, s.fits[i][tier])
   }
   area = i
   tree = plans && i >= 0
@@ -440,18 +450,66 @@ function nav() {
   $('plate').innerHTML =
     area < 0
       ? 'M–01 · Plan'
-      : '<b>' +
-        pad(area + 1) +
-        (tree ? '–B' : '') +
-        '</b> ' +
-        m.short[area] +
-        (tree ? ' plans' : '')
+      : tree
+        ? `<b>${pad(area + 1)}–B</b> ${m.short[area]} plans<small>One per tier · Both apply</small>`
+        : `<b>${pad(area + 1)}</b> ${m.short[area]}`
 }
-function shownTier() {
-  return (
-    m.fitted(s, area) &&
-    (!m.requirement(s, area, 1) || m.fitted(s, area, 1) || (s.study && area === 4))
-  )
+
+// Keep the four targets mounted so status changes never steal a tap or keyboard focus.
+const rows = m.trees[0].map((_, index) => {
+  const row = document.createElement('div')
+  row.setAttribute('role', 'group')
+  row.setAttribute('aria-labelledby', 'tier-' + index)
+  row.innerHTML = `<div id="tier-${index}" class="junction"></div>
+   <button data-do="choose" data-id="${index * 2}"></button>
+   <span aria-hidden="true">or</span>
+   <button data-do="choose" data-id="${index * 2 + 1}"></button>`
+  $('nodes').append(row)
+  return { row, label: row.firstElementChild, chips: [...row.querySelectorAll('button')] }
+})
+function fittings(id) {
+  rows.forEach(({ row, label, chips }, index) => {
+    const installed = s.fits[id][index]
+    const study = id === 4 && s.study?.tier === index ? s.study : null
+    const rule = m.requirement(s, id, index)
+    const cost = m.cashFor(id, index, s)
+    const state =
+      installed >= 0
+        ? 'fitted'
+        : study
+          ? 'studying'
+          : rule
+            ? 'locked'
+            : s.cash >= cost
+              ? 'ready'
+              : 'saving'
+    row.dataset.state = state
+    const status =
+      installed >= 0
+        ? 'Switch freely'
+        : study
+          ? 'Studying'
+          : rule
+            ? icon('lock', 12) + (index && !m.fitted(s, id) ? 'Fit tier 1 first' : rule)
+            : (cost ? money(cost) : 'Free') + (s.cash >= cost ? ' · Ready' : '')
+    const tag = `<b>Tier ${index + 1}</b>${status}`
+    if (label.innerHTML !== tag) label.innerHTML = tag
+    chips.forEach((chip, k) => {
+      const [name, effect] = m.trees[id][index][k]
+      const active = installed === k
+      const studying = study?.option === k
+      chip.classList.toggle('owned', active)
+      chip.setAttribute('aria-pressed', String(tier === index && pick === k))
+      chip.setAttribute(
+        'aria-label',
+        [name, effect, active ? 'Installed' : studying ? 'Studying' : rule]
+          .filter(Boolean)
+          .join(', '),
+      )
+      const html = `<strong>${active ? '✓ ' : ''}${name}</strong><span>${studying ? 'Studying…' : effect}</span>`
+      if (chip.innerHTML !== html) chip.innerHTML = html
+    })
+  })
 }
 function branch() {
   const id = area,
@@ -460,28 +518,17 @@ function branch() {
     current = choice === pick
   const estimate = m.quote(s, id, tier, pick)
   const { cost, rule, now, next } = estimate
-  for (const [k, chip] of [...$('nodes').children].entries()) {
-    chip.classList.toggle('owned', choice === k)
-    chip.setAttribute('aria-pressed', String(k === pick))
-    const html =
-      options[k][0] +
-      '<span>' +
-      (choice === k
-        ? '✓ Installed'
-        : s.study && id === 4 && s.study.tier === tier && s.study.option === k
-          ? 'Studying'
-          : options[k][1]) +
-      '</span>'
-    if (chip.innerHTML !== html) chip.innerHTML = html
-  }
+  fittings(id)
   const [title, , desc] = options[pick]
-  const studying = s.study && id === 4 && s.study.tier === tier
+  const studying = s.study && id === 4 && s.study.tier === tier && s.study.option === pick
   const label = studying
     ? 'Studying · ' + time(Math.ceil(s.study.left))
     : current
       ? 'Installed'
       : rule
-        ? 'Locked'
+        ? id === 4 && s.study
+          ? 'Research in progress'
+          : 'Locked' + (cost ? ' · ' + money(cost) : '')
         : estimate.owned
           ? 'Switch · Free'
           : (id === 4 ? 'Study' : cost ? 'Install' : 'Authorize') + (cost ? ' · $' + cost : '')
@@ -491,22 +538,29 @@ function branch() {
     (!current && cashWait
       ? 'Ready in ' + time(cashWait)
       : current
-        ? 'Installed · Switch freely'
+        ? 'Installed'
         : estimate.owned
-          ? 'Change fitting · No cost'
+          ? 'Free switch'
           : id === 4
             ? time(Math.ceil(m.studyTime(s, tier))) + ' study'
-            : 'Fund once · Switch freely')
+            : 'Choose one fitting')
   const delta = `<span>${fmt(now.speed)} → <b>${fmt(next.speed)}/min</b></span><span>$${fmt(now.income)} → <b>$${fmt(next.income)}/min</b></span>`
+  const active = s.fits[id].flatMap((option, i) => (option < 0 ? [] : [m.trees[id][i][option][0]]))
+  const summary = current
+    ? active.length === 2
+      ? `<b>${active.join(' + ')}</b>`
+      : `Tier 2 adds to ${active[0]}.`
+    : tier && !m.fitted(s, id)
+      ? 'Either tier 1 fitting leads to both options.'
+      : delta
   const extra =
     id === 3
       ? ' ' + fmt(next.speed * next.link) + ' connections/min.'
       : id === 1 && pick === 0 && tier === 0 && next.tight === 2
         ? ' Mail can send ' + next.caps[2] + '/min.'
         : ''
-  const alt = shownTier() ? (tier ? 'First fitting' : 'Next fitting') : 'Back'
   slip(
-    sub,
+    'Tier ' + (tier + 1) + ' · ' + (tier && !m.fitted(s, id) ? 'Fit tier 1 first' : sub),
     title,
     current
       ? id === 1 && pick === 0 && !tier && next.tight === 2
@@ -514,8 +568,8 @@ function branch() {
         : desc
       : desc + extra + (tier ? '' : gameHint(s, id)),
     label,
-    alt,
-    current ? '' : delta,
+    'Back',
+    summary,
     !estimate.ok,
   )
 }
@@ -570,7 +624,7 @@ function detail() {
   const open = m.fitted(s, area),
     reason = m.requirement(s, area, 0)
   const task = area === 3 && m.train(s)
-  const next = shownTier() ? 1 : 0
+  const next = open && !m.fitted(s, area, 1) && !m.requirement(s, area, 1)
   const name = m.rooms[area]
   let desc = [
     'Matching tags identify up to ' + r.caps[0] + ' owners a minute. Each match goes to the press.',
@@ -607,9 +661,9 @@ function detail() {
       : reason
         ? 'View plans'
         : next
-          ? 'New fitting'
+          ? 'View tier 2'
           : open
-            ? 'Change fitting'
+            ? 'View fittings'
             : 'Open plans'
   if (area === 1 && m.assistSize(s) > 1)
     desc = 'Hand delivery now sends ' + m.assistSize(s) + ' items at once.'
@@ -647,7 +701,9 @@ function detail() {
           : m.assistSize(s) > 1
             ? 'Send ' + m.assistSize(s) + ' & follow'
             : 'Stamp & follow'
-        : 'Rates',
+        : area === 2 && !m.fitted(s, 1)
+          ? 'View plans'
+          : 'Rates',
   )
 }
 function render() {
@@ -656,6 +712,7 @@ function render() {
   const auto = m.active(s),
     due = m.due(s)
   $('works').classList.toggle('line', auto)
+  $('works').classList.toggle('fittings', auto && tree && !s.book.region)
   const mapped = auto || (due && s.stage % 2 === 1)
   $('manual').hidden = mapped
   $('sheet').hidden = !mapped
@@ -685,7 +742,7 @@ function render() {
     nav()
     detail()
   }
-  map.highlight(tier, pick)
+  map.draw()
 }
 let stampAt = 0
 function stamp() {
@@ -821,11 +878,6 @@ function file() {
     moving() ? 900 : 0,
   )
 }
-function toggleTier() {
-  tier = 1 - tier
-  pick = Math.max(0, s.fits[area][tier])
-  render()
-}
 function action(other) {
   if (!m.active(s)) {
     file()
@@ -834,7 +886,7 @@ function action(other) {
   if (area === 6) return other ? (s.registry.level ? lineSettings() : rates()) : archiveDesk()
   if (area === -1) return other ? rates() : priority()
   if (tree) {
-    if (other) return shownTier() ? toggleTier() : focus(area)
+    if (other) return focus(area)
     const opensGames = !tier && gameHint(s, area)
     if (!m.fit(s, area, tier, pick)) return
     sound.knock('metal')
@@ -861,8 +913,8 @@ function action(other) {
     reform = area === 5 && m.reformable(s)
   if (train || reform) return other ? focus(area, true) : train ? trainDialog() : retirement()
   if (area === 1 && (s.n < m.gate(s, 30) && !m.fitted(s, 1) ? !other : other)) return stamp()
+  if (area === 2 && !m.fitted(s, 1)) return other ? focus(2, true) : focus(1)
   if (other && area !== 1) return rates()
-  if (area === 2 && !m.fitted(s, 1)) return focus(1)
   focus(area, true)
 }
 function priority() {
@@ -1057,9 +1109,15 @@ function plans() {
       const rule = m.requirement(s, i, next)
       const cost = m.cashFor(i, next, s)
       const status = owned
-        ? 'Review fittings'
+        ? 'Switch freely'
         : rule || (!cost ? 'Ready' : money(cost) + (s.cash >= cost ? ' · Ready' : ''))
-      return button('branch', name + '<small>' + status + '</small>', false, i)
+      const count = s.fits[i].filter((option) => option >= 0).length
+      return button(
+        'branch',
+        `<span class="case-title">${name}<small>${count}/2 fitted · ${status}</small></span>`,
+        false,
+        i,
+      )
     })
     .join('')
   dialog(
@@ -1226,7 +1284,10 @@ function doAction(cmd, id) {
       focus(id, true)
       break
     case 'choose':
-      pick = id
+      if (!tree || !m.active(s) || area < 0 || area >= 6) return
+      tier = Math.floor(id / 2)
+      pick = id % 2
+      $('copy').scrollTop = 0
       render()
       break
     case 'plans':

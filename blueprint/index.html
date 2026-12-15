@@ -5,7 +5,7 @@
     <base href="../" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#092943" />
-    <meta name="bureau-version" content="6.0.3" />
+    <meta name="bureau-version" content="6.0.4" />
     <title>Bureau of Lost &amp; Found</title>
     <meta
       name="description"
@@ -63,10 +63,7 @@
           aria-label="Bureau floor plan with conveyors connecting the service stations. Use the location buttons to visit each area."
         ></canvas>
         <div id="district" hidden></div>
-        <div id="nodes" hidden>
-          <button data-do="choose" data-id="0"></button
-          ><button data-do="choose" data-id="1"></button>
-        </div>
+        <div id="nodes" role="group" aria-label="Choose one fitting per tier. Both tiers work together." hidden></div>
         <span id="plate" class="code"></span>
         <button id="lineStatus" data-do="status" hidden></button>
         <div id="zoom">

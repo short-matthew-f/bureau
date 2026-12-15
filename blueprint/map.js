@@ -21,8 +21,9 @@ export function makeMap(s, cv, onFocus, onBuild) {
     home = 1,
     planZoom = 1,
     view = 1,
-    chosen = 0,
-    tier = 0,
+    chartHeight = 0,
+    planOffset = 0,
+    planShift = 0,
     tree = false
   let cam = { x: 0, y: 0, z: 1 },
     manualView = false,
@@ -666,7 +667,19 @@ export function makeMap(s, cv, onFocus, onBuild) {
     const height = Math.max(150, h)
     fit = Math.min(Math.max(1, w - 20) / (r - l), (height - 82) / (b - u))
     home = Math.min(w / 412, (height - 46) / 373, 1.55)
-    planZoom = Math.min(Math.max(1, w - 18) / 448, (height - 112) / 462, 1)
+    // Reserve fixed-size finger targets for both tiers below the machine.
+    chartHeight = h < 240 ? 134 : h < 310 ? 152 : h < 460 ? 174 : 196
+    nodes.style.height = chartHeight + 'px'
+    const space = h - chartHeight
+    const inset = clamp(space - 66, 0, 54)
+    // On short phones the illustration fits between the plate and zoom controls.
+    planShift = space < 120 && w < 390 ? 21 : 0
+    planOffset = (chartHeight - inset) / 2
+    nodes.classList.toggle('compact', h < 240)
+    nodes.classList.toggle('tight', space < 120)
+    planZoom = m.active(s)
+      ? Math.min(Math.max(1, w - 22) / 430, Math.max(0.14, (space - inset - 12) / 284), 1)
+      : Math.min(Math.max(1, w - 18) / 448, (height - 112) / 462, 1)
   }
   function drawGrid() {
     const x = cam.x - w / (2 * cam.z),
@@ -736,27 +749,25 @@ export function makeMap(s, cv, onFocus, onBuild) {
       return
     }
     const z = cam.z,
-      [x, y] = zones[i],
-      index = focus && m.fitted(s, i) ? tier : 0
-    const base = index ? m.trees[i][0][s.fits[i][0]][0] : labels[i]
-    const one = !m.active(s)
+      one = !m.active(s)
     const detail = focus && !trip && z >= planZoom * 0.85
-    // Labels and the touch targets stay full size when the machinery scales down.
-    const center = detail ? 178 : 206,
-      to = detail ? Math.max(313, center + 49 / z) : 317,
-      split = detail ? (center + to) / 2 - 8 / z : 261
-    const free = !m.fitted(s, i, index) && !m.requirement(s, i, index)
-    const available =
-      (free && s.cash >= m.cashFor(i, index, s)) ||
-      (!focus &&
-        m.fitted(s, i) &&
-        !m.fitted(s, i, 1) &&
-        !m.requirement(s, i, 1) &&
-        s.cash >= m.cashFor(i, 1, s))
+    if (detail && !one) {
+      const [x, y] = zones[i]
+      const dx = cam.x - x,
+        end = cam.y - y + (h / 2 - chartHeight) / z
+      const mid = (end + 122) / 2
+      wire(`M0 122 V${mid} H${dx} V${end + 3 / z}`, pale, 1.6 / z)
+      dot(0, 122, 3.6 / z, ink, pale, 1.5 / z)
+      showingNodes = true
+      return
+    }
+    const base = labels[i]
+    const center = detail ? 178 : 206
+    const available = [0, 1].some(
+      (index) =>
+        !m.fitted(s, i, index) && !m.requirement(s, i, index) && s.cash >= m.cashFor(i, index, s),
+    )
     const accent = available || one ? gold : pale
-    const halfW = Math.min(Math.max(116 * z, 74), Math.min(122, w / 4 - 2)),
-      cx = w / 2 + (x - cam.x) * z,
-      cy = h / 2 + (y + to - cam.y) * z
     wire('M0 125V' + center, accent, 2)
     dot(0, 122, 5, ink, accent)
     if (!detail) {
@@ -776,33 +787,15 @@ export function makeMap(s, cv, onFocus, onBuild) {
         )
       return
     }
-    if (one) {
-      if (built(i)) {
-        marker('Installed', 0, center, pale)
-        return
-      }
-      const project = m.project(s)
-      if (!project) return
-      marker('Proposed · ' + project.name, 0, center, gold, 235)
-      wire('M0 210V263', gold, 2)
-      marker('Install · $' + project.cost, 0, 280, gold)
+    if (built(i)) {
+      marker('Installed', 0, center, pale)
       return
     }
-    const step = base + (m.fitted(s, i, index) || i < 3 ? ' ✓' : '')
-    wire('M0 ' + center + 'V' + split, pale, 2.2)
-    marker(step, 0, center, pale)
-    for (const k of [0, 1]) {
-      const dx = ((k ? 1 : -1) * halfW) / z
-      c.save()
-      if (s.fits[i][index] !== k) c.setLineDash([5 / z, 4 / z])
-      wire('M0 ' + split + 'H' + dx + 'V' + to, k === chosen ? gold : light, 1.75 / z)
-      c.restore()
-    }
-    dot(0, split, 3.6 / z, ink, pale, 1.5 / z)
-    showingNodes = true
-    nodes.style.left = cx + 'px'
-    nodes.style.top = cy + 'px'
-    nodes.style.width = halfW * 4 + 'px'
+    const project = m.project(s)
+    if (!project) return
+    marker('Proposed · ' + project.name, 0, center, gold, 235)
+    wire('M0 210V263', gold, 2)
+    marker('Install · $' + project.cost, 0, 280, gold)
   }
   let recordsVisible = false
   function draw() {
@@ -822,7 +815,10 @@ export function makeMap(s, cv, onFocus, onBuild) {
     c.scale(cam.z, cam.z)
     c.translate(-cam.x, -cam.y)
     drawGrid()
+    const diagram = tree && m.active(s) && !trip && cam.z >= planZoom * 0.85
+    if (diagram) c.globalAlpha = 0.25
     belts()
+    if (diagram) c.globalAlpha = 1
     if (m.active(s)) {
       if (!m.visible(s, 6) && m.rush(s)) {
         c.save()
@@ -859,6 +855,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
           marker(m.short[i], 0, -260, built(i) ? gold : light, 540 * cam.z)
           return
         }
+        if (diagram && i !== view) return
         drawRoom(i)
         if (tree && i !== view && h < 300 && !trip) return
         const compact = cam.z < home * 0.75 || view === -1
@@ -873,7 +870,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
         chart(i, tree && i === view)
       })
     }
-    if (m.active(s) && s.queue >= 0.999) {
+    if (!diagram && m.active(s) && s.queue >= 0.999) {
       const n = Math.floor(s.queue + 1e-6)
       for (let j = 0; j < n; j++) {
         parcel(159 + j * 4, 39 - j * 16, true, 0.72)
@@ -904,6 +901,8 @@ export function makeMap(s, cv, onFocus, onBuild) {
       return { x: (l + r) / 2, y: (b + u) / 2 - (m.visible(s, 6) ? 32 : 18) / fit, z: fit }
     }
     const [x, y] = zones[i]
+    if (plans && m.active(s))
+      return { x: x + planShift / planZoom, y: y + planOffset / planZoom, z: planZoom }
     return { x, y: y + (plans ? 103 : 12), z: plans ? planZoom : home }
   }
   function world(x, y) {
@@ -923,9 +922,10 @@ export function makeMap(s, cv, onFocus, onBuild) {
     )
   }
   function hit(p) {
+    if (!nodes.hidden && p.y >= h - chartHeight) return
     const a = world(p.x, p.y)
     for (let i = 0; i < zones.length; i++) {
-      if (!m.visible(s, i)) continue
+      if (!m.visible(s, i) || (!nodes.hidden && view !== i)) continue
       const [x, y] = zones[i]
       if (
         Math.abs(a.x - x) < Math.max(187, 35 / cam.z) &&
@@ -937,8 +937,9 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function nearest() {
     if (cam.z < fit * 1.13) return -1
+    const aim = tree ? planOffset / cam.z : 78
     const dist = zones.map(([x, y], i) =>
-      m.visible(s, i) ? Math.hypot(cam.x - x, cam.y - y - 78) : Infinity,
+      m.visible(s, i) ? Math.hypot(cam.x - x, cam.y - y - aim) : Infinity,
     )
     return dist.indexOf(Math.min(...dist))
   }
@@ -1083,7 +1084,8 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function panDone() {
     const i = nearest()
-    const open = i >= 0 && i !== 6 && cam.y - zones[i][1] > 80 && cam.z >= planZoom * 0.85
+    const threshold = tree ? Math.min(80, (0.8 * planOffset) / cam.z) : 80
+    const open = i >= 0 && i !== 6 && cam.y - zones[i][1] > threshold && cam.z >= planZoom * 0.85
     if (i !== view || open !== tree) {
       view = i
       tree = open
@@ -1203,14 +1205,9 @@ export function makeMap(s, cv, onFocus, onBuild) {
       dimensions()
       draw()
     },
-    highlight(index, k) {
-      tier = index
-      chosen = k
-      draw()
-    },
     scale(f) {
       if (!f) fly(view, tree)
-      else zoom({ x: w / 2, y: h / 2 }, f)
+      else zoom({ x: w / 2 - (tree ? planShift : 0), y: h / 2 - (tree ? planOffset : 0) }, f)
     },
     get busy() {
       return (
