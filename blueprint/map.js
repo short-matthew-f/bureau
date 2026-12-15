@@ -5,10 +5,10 @@ export function makeMap(s, cv, onFocus, onBuild) {
   const zones = [
     [-605, 0],
     [0, 0],
+    [605, 0],
+    [605, -604],
     [0, -604],
     [-605, -604],
-    [-1210, 0],
-    [-1210, -604],
     [-605, 604],
   ]
   const style = { details: true },
@@ -591,22 +591,16 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function belts() {
     if (m.visible(s, 1)) line('M-740 70H25', built(1))
-    if (m.visible(s, 2))
-      line('M0 70H207Q260 70 260 17V-489Q260 -534 215 -534H0', built(2), outputFeed)
-    if (m.visible(s, 3)) line('M-71 -534H-513', built(3))
+    if (m.visible(s, 2)) line('M0 70H710', built(2), outputFeed)
+    if (m.visible(s, 3)) line('M734 70H810V-534H605', built(3), outputFeed)
     if (m.visible(s, 6)) line('M-716 70H-806V674H-694', true, outputFeed * 0.4)
-    if (m.visible(s, 4)) line('M-705 70H-1110', built(4))
-    if (m.visible(s, 5)) {
-      line('M-1210 -74V-499', built(5))
-      line('M-730 -534H-1116', built(5))
-    }
+    if (m.visible(s, 4)) line('M530 -534H90', built(4))
+    if (m.visible(s, 5)) line('M-90 -534H-530', built(5))
     if (s.pending && !m.visible(s, 5)) {
-      // The spur terminates at the future archive, beyond the working office.
       c.save()
-      c.globalAlpha = 0.56
-      line('M-680 24H-790V-534H-1120', false)
-      line('M-680 36H-802V-546H-1120', false)
-      obj(-1210, -604, () => {
+      c.globalAlpha *= 0.56
+      line('M-680 24H-790V-534H-695', false)
+      obj(-605, -604, () => {
         c.setLineDash([12, 7])
         wire('M-105 94V-14A105 105 0 0 1 105 -14V94M-114 94H114', light, 3)
         dot(0, -14, 82, null, light, 3)
@@ -622,9 +616,9 @@ export function makeMap(s, cv, onFocus, onBuild) {
       [-266, 70, 0],
       [-190, 70, 0],
       [175, 70, 0],
-      [260, -124, -1.57],
-      [260, -268, -1.57],
-      [173, -534, 3.14],
+      [303, 70, 0],
+      [430, 70, 0],
+      ...(m.visible(s, 3) ? [[810, -206, -1.57]] : []),
     ]) {
       obj(
         x,
@@ -637,8 +631,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
       )
     }
     if (cam.z > 0.85 && visibleLabel(-320, 36, 42 * cam.z)) txt('TO PRESS', -320, 36, 13, light)
-    if (m.visible(s, 3) && cam.z > 0.92 && visibleLabel(-302, -575, 75 * cam.z))
-      txt(built(3) ? 'TO RAILWAY' : 'PROPOSED LINK', -302, -575, 12, light)
+    if (cam.z > 0.85 && visibleLabel(303, 36, 42 * cam.z)) txt('TO MAIL', 303, 36, 13, light)
     parcel(-440 + (feed % 300), 43, false, 0.72)
     if (!delivery) {
       const [x, y] = point(0.12 + 0.76 * ((outputFeed % 600) / 600))
@@ -656,7 +649,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
       ys = visible.map((p) => p[1])
     return {
       l: Math.min(0, ...xs) - 274,
-      r: 335,
+      r: Math.max(0, ...xs) + 275,
       u: Math.min(0, ...ys) - 197,
       b: Math.max(...ys, 0) + 417,
     }
@@ -874,7 +867,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
       const n = Math.floor(s.queue + 1e-6)
       for (let j = 0; j < n; j++) {
         parcel(159 + j * 4, 39 - j * 16, true, 0.72)
-        parcel(127 + j * 4, -576 - j * 14, true, 0.66)
+        parcel(605 + 127 + j * 4, 28 - j * 14, true, 0.66)
       }
       if (cam.z > 0.55) marker(n + '/' + m.tray, 165, -51, s.queue >= m.tray ? gold : light)
     }
@@ -997,18 +990,8 @@ export function makeMap(s, cv, onFocus, onBuild) {
     draw()
   }
   function point(v) {
-    const a = clamp(v, 0, 1) * 1035
-    if (a < 201) return [a + 2, 27 + 8 * Math.min(1, a / 60)]
-    if (a < 262) {
-      const r = ((a - 201) * Math.PI) / 122
-      return [203 + 39 * Math.sin(r), -4 + 39 * Math.cos(r)]
-    }
-    if (a < 778) return [242, 258 - a]
-    if (a < 848) {
-      const r = ((a - 778) * Math.PI) / 140
-      return [197 + 45 * Math.cos(r), -520 - 45 * Math.sin(r)]
-    }
-    return [197 - (a - 848) * 1.08, -565 - 18 * smooth((a - 848) / 187)]
+    const a = clamp(v, 0, 1)
+    return [2 + 603 * a, 28 + 15 * Math.sin(Math.PI * a)]
   }
   function frame(now) {
     raf = 0
@@ -1049,8 +1032,8 @@ export function makeMap(s, cv, onFocus, onBuild) {
         const p = point(journey),
           a = smooth(clamp((u - 460) / 850, 0, 1)),
           b = smooth(clamp((u - 2160) / 1040, 0, 1))
-        cam.x = mix(mix(0, p[0] * 0.84, a), 0, b)
-        cam.y = mix(mix(0, p[1], a), -604, b)
+        cam.x = mix(mix(0, p[0], a), 605, b)
+        cam.y = mix(mix(12, p[1], a), 12, b)
         cam.z = home * (1 - 0.28 * a * (1 - b))
       }
       if (u >= 3200) {

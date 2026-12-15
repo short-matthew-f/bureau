@@ -1,3 +1,5 @@
+import { scopes, scope } from './patents.js'
+import * as w from './frontier.js'
 import * as c from './career.js'
 import * as m from './model.js'
 import { engraving, plates, sets, exhibit } from './museum.js'
@@ -13,31 +15,47 @@ export function office(s, { dialog, button, row, modal, save, render, sound, ove
     node = 0,
     caseId = 0,
     plate = 0
+  function terms(office) {
+    const i = office.book.order
+    const row = c.mandates[i].slice()
+    if (office.post) {
+      if (i === 1) row[1] = 'Handle 45% more returns. Fees fall 35%.'
+      if (i === 3) row[1] = 'Twelve extra offline hours and double filing speed. Returns slow 20%.'
+      if (i === 5) {
+        row[1] = '40% more returns. Half fees until every branch reaches level 1.'
+        row[2] = 'Reach level 2 on every branch.'
+      }
+    }
+    return row
+  }
   const bonusText = () =>
     c.mandateBonus(s)
       ? 'Bonus included.'
-      : 'Optional bonus still open. ' + c.mandates[b().order][2] + ' ' + c.mandateProgress(s) + '.'
+      : 'Optional bonus still open. ' + terms(s)[2] + ' ' + c.mandateProgress(s) + '.'
   const shortcut = () =>
     !c.mandateBonus(s) && [2, 3, 4].includes(b().order) && m.visible(s, 6)
       ? button('registry', 'Continue in Records')
       : !c.mandateBonus(s) && b().order === 5 && b().region
-        ? button('network', 'Inspect depots')
+        ? button('network', s.post ? 'Inspect branches' : 'Inspect depots')
         : ''
   const heading = () => b().seals + ' Seals · ' + b().laws.length + '/35 projects'
   function home() {
     const d = b(),
-      [title, desc, bonus] = c.mandates[d.order]
+      [title, desc, bonus] = terms(s)
     const pending = d.found.length - d.display.length
     const earned = c.mandateBonus(s)
     const need = m.target(s)
     dialog(
-      s.book.region ? 'Regional Operations' : 'Bureau Charter',
-      `<section class="order"><small>${s.book.region ? 'Superintendent' : 'Municipal clerk'} · Run ${s.career + 1}</small><h3>${title}</h3><p>${desc}</p>
+      s.book.region ? scopes[scope(s)] : 'Bureau Charter',
+      `<section class="order"><small>${s.post ? 'Director' : s.book.region ? 'Superintendent' : 'Municipal clerk'} · Run ${s.career + 1}</small><h3>${title}</h3><p>${desc}</p>
     <progress value="${s.n}" max="${need}" aria-label="Returns toward reform"></progress><div class="spread">${exact(s.n)} / ${exact(need)} returns <b>+${c.award(s)} Seals</b></div>
     <p>${d.order ? (earned ? '✓ Bonus met' : 'Bonus · +' + (c.has(s, 34) ? 4 : 2) + ' Seals') + ' · ' + bonus + ' ' + c.mandateProgress(s) : ''}</p>
-    <p>${d.region ? 'Meet the three town quotas and the return target.' : 'Open Historical Returns and meet your target. Promotion at reform ' + Math.max(3, s.career + 1) + '.'}</p></section>` +
+    <p>${s.post ? 'Meet all three quotas and your return target. ' + w.requirement(s) : d.region ? 'Meet the three town quotas and the return target. National promotion at reform ' + Math.max(14, s.career + 1) + '.' : 'Open Historical Returns and meet your target. Promotion at reform ' + Math.max(3, s.career + 1) + '.'}</p></section>` +
         (m.reformable(s) ? button('review', 'Review reform', true) : '') +
         shortcut() +
+        button('engineering', 'Machine patents · ' + s.patents.flat().length + '/48') +
+        button('roadmap', 'Promotion map') +
+        (s.endings ? button('receipts', 'Final receipts and endowments') : '') +
         button(
           'charter',
           'Charter projects <small>' + d.seals + ' Seals</small>',
@@ -68,6 +86,22 @@ export function office(s, { dialog, button, row, modal, save, render, sound, ove
       heading(),
     )
   }
+  function projectDescription(n) {
+    if (!s.post) return n.desc
+    const branch = w.chapters[s.post.id].names
+    return (
+      {
+        1: branch[1] + ' gains 20% capacity.',
+        2: branch[0] + ' gains 20% capacity.',
+        3: 'One branch starts a level higher on your next assignment.',
+        5: 'Start every branch one level higher on your next assignment.',
+        22: branch[2] + ' gains 20% capacity.',
+        25: 'Raise all returns by 15%.',
+        26: 'Another branch starts one level higher on your next assignment.',
+        30: 'Branch expansion costs fall 10%.',
+      }[node] || n.desc
+    )
+  }
   function projects() {
     const n = c.nodes[node],
       owned = c.has(s, node),
@@ -93,7 +127,7 @@ export function office(s, { dialog, button, row, modal, save, render, sound, ove
       `<div class="branchbar">${choice('section', (branch + 4) % 5, '‹')}<b>${pad(branch + 1)} · ${c.branches[branch]}</b>${choice('section', (branch + 1) % 5, '›')}</div>
   <div class="charterTree blueprint">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 8V19H25V61H50V90M50 19H75V61H50"/></svg>${tree}</div>
-  <div class="projectinfo"><b>${n.name}</b><p>${n.desc}</p></div>
+  <div class="projectinfo"><b>${n.name}</b><p>${projectDescription(n)}</p></div>
   <button data-do="ratify" data-id="${node}" class="wide primary" ${owned || locked.length || n.cost > b().seals ? 'disabled' : ''}>${label}</button>` +
         button('career', 'Back to Charter'),
       heading(),
@@ -171,8 +205,8 @@ export function office(s, { dialog, button, row, modal, save, render, sound, ove
     const next = m.preview(s, order)
     if (!next) return
     const d = b(),
-      promotion = !d.region && next.book.region
-    const [name, desc, bonus] = c.mandates[order]
+      promotion = scope(next) > scope(s)
+    const [name, desc, bonus] = terms(next)
     const kept = next.fits
       .map((r, i) => (r[0] === -1 ? '' : m.trees[i][0][r[0]][0]))
       .filter(Boolean)
@@ -183,15 +217,22 @@ export function office(s, { dialog, button, row, modal, save, render, sound, ove
       )
       .join('')
     dialog(
-      promotion ? 'Promote to Superintendent' : 'Reform the Bureau?',
+      next.post
+        ? promotion
+          ? 'Promotion · ' + scopes[scope(next)]
+          : w.file(next)[0]
+        : promotion
+          ? 'Promote to Superintendent'
+          : 'Reform the Bureau?',
       `<div class="sealrow"><b id="earnedSeals">+${c.award(s)} Seals</b><span>${d.seals} → <span id="nextSeals">${next.book.seals}</span> · +30% base speed</span></div>
    ${d.order ? '<p class="fine" id="mandateBonus">' + bonusText() + '</p>' + shortcut() : ''}
+   ${next.post ? `<p class="note">${w.chapters[next.post.id].intro}</p>` : ''}
    <h3>Choose the next Mandate</h3><div class="orders">${options}</div>
    <section class="order"><b>${name}</b><p>${desc}</p>${order ? '<small>Bonus · +' + (c.has(s, 34) ? 4 : 2) + ' Seals</small><p>' + bonus + '</p>' : ''}</section>
    <div class="reform-receipt">
-   <b>Start</b><span><span id="nextBudget">${'$' + exact(next.cash)}</span>, ${next.n} returns, ${fmt(m.rates(next).speed)}/min. Target ${exact(m.target(next))}. Works offline for ${m.limit(next) / 3600}h.${next.book.region ? ' ' + c.fleet(next.book.region) + ' trains across three towns. Municipal sorting runs itself.' : ' Your automated line runs immediately.'}</span>
-   <b>Keep</b><span>All ten departments and case progress, ${d.laws.length} Charter projects, <span id="nextFinds">${next.book.found.length}</span> finds and lifetime returns.${kept.length ? ' Retained fittings · ' + kept.join(', ') + '.' : ''}</span>
-   <b>Reset</b><span>${d.region ? 'Trains and depots' : 'Other fittings and queue'}, cash and research.${d.region ? ' Routing returns to All stops.' : next.trains.length === 3 ? ' Timetable stays certified.' : ' Timetable resets.'} Records restart with <span id="nextFiles">${next.registry.files}</span> files, ${next.registry.staff} clerk${next.registry.staff === 1 ? '' : 's'} and ${next.registry.level} studies.</span>
+   <b>Start</b><span><span id="nextBudget">${'$' + exact(next.cash)}</span>, ${next.n} returns, ${fmt(m.rates(next).speed)}/min. Target ${exact(m.target(next))}. Works offline for ${m.limit(next) / 3600}h.${next.post ? ' ' + w.file(next)[1] : next.book.region ? ' ' + c.fleet(next.book.region) + ' trains across three towns. Municipal sorting runs itself.' : ' Your automated line runs immediately.'}</span>
+   <b>Keep</b><span>All ten departments and case progress, ${s.patents.flat().length} patents, ${d.laws.length} Charter projects, <span id="nextFinds">${next.book.found.length}</span> finds and lifetime returns.${kept.length ? ' Retained fittings · ' + kept.join(', ') + '.' : ''}</span>
+   <b>Reset</b><span>${s.post ? 'Branch upgrades, allocations and grants' : d.region ? 'Trains and depots' : 'Other fittings and queue'}, cash and research.${next.post ? '' : d.region ? ' Routing returns to All stops.' : next.trains.length === 3 ? ' Timetable stays certified.' : ' Timetable resets.'} Records restart with <span id="nextFiles">${next.registry.files}</span> files, ${next.registry.staff} clerk${next.registry.staff === 1 ? '' : 's'} and ${next.registry.level} studies.</span>
    </div>` +
         button('reform', promotion ? 'Sign promotion' : 'Sign reform', true, order) +
         button('close', 'Keep this office'),
@@ -214,13 +255,17 @@ export function office(s, { dialog, button, row, modal, save, render, sound, ove
   }
   function signed(promotion) {
     const d = b()
-    const next = c.mandates[d.order]
+    const next = terms(s)
     dialog(
-      promotion ? 'Regional Operations' : 'Charter ratified',
-      `<section class="order"><b>${next[0]}</b><p>${next[1]}</p></section><p>${promotion ? 'Municipal sorting runs automatically. Assign trains to cover each town. When a depot fills, expand it or move its spare train.' : 'Margaret has filed your application in the order it will be received.'}</p>` +
+      s.post ? scopes[s.post.id] : promotion ? 'Regional Operations' : 'Charter ratified',
+      `<section class="order"><b>${next[0]}</b><p>${next[1]}</p></section><p>${s.post ? w.file(s)[0] + ' · ' + w.chapters[s.post.id].lesson : promotion ? 'Municipal sorting runs automatically. Assign trains to cover each town. When a depot fills, expand it or move its spare train.' : 'Margaret has filed your application in the order it will be received.'}</p>` +
         button('charter', 'Spend Seals · ' + d.seals, true) +
+        button('engineering', 'Machine patents · Permanent') +
         button('museum', 'Museum · ' + d.found.length + ' finds') +
-        button('close', d.region ? 'Run the network' : 'Start the line'),
+        button(
+          'close',
+          s.post ? 'Open the office' : d.region ? 'Run the network' : 'Start the line',
+        ),
       'Reform ' + pad(s.career) + ' · +' + d.history[0][2] + ' Seals',
     )
   }
@@ -288,11 +333,11 @@ export function office(s, { dialog, button, row, modal, save, render, sound, ove
         }
         break
       case 'reform': {
-        const before = b().region
+        const before = scope(s)
         if (id === order && sign(order)) {
           branch = 0
           node = 0
-          signed(!before && b().region)
+          signed(scope(s) > before)
         }
         break
       }

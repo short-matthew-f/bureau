@@ -1,3 +1,4 @@
+import { scope, costs, requirement } from './patents.js'
 import * as m from './model.js'
 import { nextStudy, ready } from './records.js'
 import { games } from '../cases.js'
@@ -94,6 +95,18 @@ function invitations(s) {
       title: 'Reform ready',
       detail: 'Review your next office',
       cmd: 'review',
+    })
+  if (
+    s.career &&
+    s.patents.some(
+      (r, i) => r.length < 8 && s.book.seals >= costs[r.length] && !requirement(s, i, r.length),
+    )
+  )
+    items.push({
+      bit: 1 << (13 + Math.min(s.career, 3) + scope(s)),
+      title: 'Patents available',
+      detail: s.book.seals + ' Seals · View machines',
+      cmd: 'engineering',
     })
   for (const id of [1, ...rooms]) {
     if (!available(s, id) || (id !== 1 && !locked(s, id))) continue

@@ -345,3 +345,247 @@ body.still .revelation .world {
     animation: none;
   }
 }
+
+/* Machine book. The drawing scrolls inside its frame while the receipt stays reachable. */
+#works #plate button {
+  display: flex;
+  pointer-events: auto;
+  min-height: 44px;
+  color: var(--gold);
+  font: 700 13px DM;
+  letter-spacing: 0;
+  margin: -3px -5px -5px;
+  padding: 0 6px;
+  gap: 2px;
+}
+#works.fittings #plate {
+  pointer-events: auto;
+  padding: 4px 8px 2px;
+  line-height: 1.15;
+}
+#works.fittings #plate b {
+  color: var(--chalk);
+}
+#works.fittings #sheet:has(.tight) #plate {
+  top: 1px;
+  padding: 2px 5px;
+}
+#works.fittings #sheet:has(.tight) #plate button {
+  font-size: 11px;
+}
+body:not(.inCase) #modal:has(.tech-scroll) {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: min(485px, 96vw);
+  height: min(790px, calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  padding: 4px 10px 10px;
+  overflow: hidden;
+}
+body:not(.inCase) #modal:not([open]):has(.tech-scroll) {
+  display: none;
+}
+#modal:has(.tech-scroll) h2 {
+  font: 700 25px/1 Cond;
+  margin: 0 0 6px;
+}
+.tech-scroll {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  flex: 1;
+  padding: 8px;
+  scrollbar-color: #90c6da #0a304f;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+}
+.tech-scroll section {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 20px;
+  position: relative;
+  padding: 6px 0 9px;
+  isolation: isolate;
+}
+.tech-scroll section:before,
+.tech-scroll section:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  height: 100%;
+  left: 50%;
+  border-left: 2px solid #83d9d2;
+}
+.tech-scroll section:after {
+  left: 24%;
+  right: 24%;
+  top: 19px;
+  height: 30px;
+  border: 2px solid #83d9d2;
+  border-bottom: 0;
+}
+.tech-scroll .sealed:after,
+.tech-scroll .sealed:before {
+  border-color: #9cbfd3;
+  border-style: dashed;
+}
+.tech-scroll section div {
+  display: flex;
+  justify-self: center;
+  align-items: center;
+  grid-column: 1/-1;
+  gap: 5px;
+  background: #082842;
+  border: 1px solid #85cbc9;
+  font: 11px Mono;
+  padding: 4px 7px;
+}
+.tech-scroll section div b {
+  color: #ffcb5c;
+}
+.tech-scroll button {
+  background: #0a2b46;
+  border: 1px solid #a5d4dd;
+  border-radius: 2px;
+  color: var(--chalk);
+  padding: 4px;
+  font-size: 13px;
+  line-height: 1.1;
+}
+.tech-scroll .sealed button {
+  color: #bfd5eb;
+  border-style: dashed;
+}
+.tech-scroll .fitted {
+  background: #99e8d4;
+  color: #082842;
+}
+.tech-scroll button[aria-pressed='true'] {
+  outline: 2px solid #ffcb5c;
+  outline-offset: 2px;
+}
+.tech-detail {
+  padding-top: 6px;
+}
+.tech-detail p {
+  font-size: 13px;
+  min-height: 2.5em;
+  margin: 3px 0;
+}
+.tech-detail > div,
+.dials {
+  display: flex;
+  gap: 6px;
+}
+.tech-detail > div button {
+  margin: 0 !important;
+  line-height: 1.15;
+}
+.tech-detail .sub {
+  padding-inline: 9px;
+}
+.ladder article {
+  position: relative;
+  padding: 6px 12px;
+  border-left: 3px solid #6c8899;
+  margin-left: 6px;
+}
+.ladder article:before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 15px;
+  width: 11px;
+  height: 11px;
+  background: #154566;
+  border-radius: 50%;
+}
+.ladder .here {
+  background: #ffedb9;
+  border-color: #d38116;
+}
+.ladder strong {
+  display: block;
+  font: 700 21px Cond;
+}
+.ladder p {
+  font-size: 13px;
+  margin: 3px 0 5px;
+}
+#works.director #district {
+  padding: 30px 4px 4px;
+}
+#district .instrument {
+  cursor: pointer;
+  color: #ccf3fe;
+}
+#district .inspecting {
+  color: #ffcb5c;
+}
+#district .instrument text {
+  font: 700 15px Cond;
+  fill: currentColor;
+}
+#works.director #plate {
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  top: 3px;
+}
+#works.director #office {
+  font-size: clamp(17px, 5vw, 23px);
+}
+.dials button {
+  flex: 1;
+  display: grid;
+  padding: 5px;
+  gap: 3px;
+  background: #0b3456;
+  color: white;
+}
+.dials b {
+  color: #ffc65c;
+  font: 700 28px Mono;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  body:not(.inCase) #modal:has(.tech-scroll) {
+    display: grid;
+    width: min(800px, 96vw);
+    grid-template-columns: 1.25fr 1fr;
+    grid-template-rows: 44px minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  #modal:has(.tech-scroll) > .spread {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  #modal:has(.tech-scroll) h2 {
+    grid-row: 1;
+    grid-column: 1;
+    align-self: center;
+  }
+  .tech-detail {
+    overflow: auto;
+  }
+  .tech-detail > div {
+    flex-wrap: wrap;
+  }
+  .tech-detail > div button {
+    flex: 1;
+  }
+}
+
+#works.director #meters span {
+  min-width: 0;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #works.director #meters span {
+    letter-spacing: 0;
+    font-size: 10px;
+  }
+  #works.director #meters b {
+    font-size: 16px;
+  }
+}

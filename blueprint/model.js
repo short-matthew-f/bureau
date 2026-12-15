@@ -1,3 +1,5 @@
+import * as tech from './patents.js'
+import * as world from './frontier.js'
 import { discover } from './museum.js'
 import * as life from './career.js'
 import * as files from './records.js'
@@ -192,10 +194,14 @@ const prices = [
   [0, 950],
 ]
 export const cashFor = (id, tier, s) =>
-  Math.ceil(prices[id][tier] * (s && life.has(s, 4) ? 0.8 : 1))
+  Math.ceil(prices[id][tier] * (s && life.has(s, 4) ? 0.8 : 1) * (s ? tech.benefits(s).cost : 1))
 export function fresh(at = Date.now()) {
   return {
     book: life.charter(),
+    patents: tech.blank(),
+    post: null,
+    legacy: 0,
+    endings: 0,
     v: 2,
     queue: 0,
     backlog: false,
@@ -248,6 +254,10 @@ export function restore(raw) {
     s.v = 2
   }
   if (!('book' in s)) s.book = life.charter(s.career)
+  s.patents ??= tech.blank()
+  s.post ??= null
+  s.legacy ??= 0
+  s.endings ??= 0
   s.access ??= Array(6).fill(false)
   if (!('registry' in s)) {
     s.registry = files.registry()
@@ -262,6 +272,9 @@ export function restore(raw) {
     !list(s.access, 6, (x) => typeof x === 'boolean') ||
     s.v !== 2 ||
     !life.valid(s) ||
+    !tech.validPatents(s) ||
+    !world.valid(s) ||
+    !int(s.legacy) ||
     !files.valid(s.registry) ||
     !num(s.queue) ||
     s.queue > tray ||
@@ -313,7 +326,8 @@ export const limit = (s) =>
     (s.registry.method === 4 || life.has(s, 20) ? 8 : 0) +
     4 * life.has(s, 21) +
     12 * (s.book.order === 3) +
-    6 * life.set(s, 3)) *
+    6 * life.set(s, 3) +
+    tech.benefits(s).hours) *
   3600 *
   (life.has(s, 27) ? 2 : 1)
 export const tray = 4
@@ -333,6 +347,7 @@ export const caseGates = [3, 3, 2, 3, 4, 0, 0, 2, 5, 5]
 export const department = (s, i) => active(s) && (s.access[caseGates[i]] || fitted(s, caseGates[i]))
 export const wins = (s) => s.wins.reduce((sum, n) => sum + n, 0)
 export function rates(s, method = s.registry.method) {
+  if (s.post) return world.production(s, life.factors(s), method)
   if (s.book.region) return life.routes(s, method)
   const mult = life.factors(s)
   const [a, b, c, d, e, f] = s.fits
@@ -361,6 +376,8 @@ export function rates(s, method = s.registry.method) {
     (f[1] === 1 ? 2 : 1) *
     [1, 0.65, 1.8, 1, life.has(s, 20) ? 1 : 0.85][method] *
     mult.fee
+  const boost = tech.benefits(s).boost
+  caps.forEach((v, i) => (caps[i] = v * boost[i]))
   const base = Math.min(...caps)
   const schedule = s.trains.length === 3
   const speed = active(s)
@@ -476,11 +493,24 @@ function credit(s, n, r) {
   s.links += n * r.link
   files.collect(s, n)
 }
+export function sendTime(s, i, borrow = false) {
+  const p = s.post
+  if (p?.id !== 4 || ![0, 1, 2].includes(i) || (borrow ? p.loan !== 0 : p.bank < 1)) return false
+  const minutes = borrow ? 60 : Math.min(120, Math.floor(p.bank))
+  if (borrow) p.loan = 1
+  else p.bank -= minutes
+  const r = rates(s)
+  const n = Math.floor(minutes * r.rates[i])
+  p.done[i] += n
+  credit(s, n, r)
+  return true
+}
 export function assist(s) {
   if (!active(s) || s.book.region) return false
   credit(s, assistSize(s), rates(s))
   return true
 }
+export const reportSize = (s) => 40 + tech.benefits(s).reports
 export function recordsAction(s, kind, id) {
   if (!visible(s, 6)) return false
   if (kind === 'visit') {
@@ -493,7 +523,7 @@ export function recordsAction(s, kind, id) {
   if (a.level !== 4 || a.files < cost || ![0, 1].includes(id)) return false
   a.files -= cost
   a.forecast++
-  if (id === 0) credit(s, 40, rates(s))
+  if (id === 0) credit(s, reportSize(s), rates(s))
   else s.cash += 80 * rates(s).fee
   return true
 }
@@ -508,12 +538,22 @@ export function tick(s, now = Date.now()) {
   let remaining = Math.min(elapsed, limit(s))
   const dt = remaining
   if (active(s)) {
-    s.postal.ink += (dt * s.postal.ranks[0]) / 600
+    s.postal.ink += (dt * (6 * s.postal.ranks[0] + tech.benefits(s).ink)) / 3600
     while (remaining > 0) {
       const r = rates(s),
         a = s.registry
       const untilRush = !s.career && !fitted(s, 1) && !rush(s) ? gate(s, 14) - s.n : Infinity
-      const nextDelivery = a.files < files.capacity(a) ? 1 : Infinity
+      // Once enough paperwork is waiting, skip to the last delivery before
+      // the cabinet fills. The overflow bonus starts on the following item.
+      const need = files.capacity(a) - a.files
+      const nextDelivery = !need
+        ? Infinity
+        : a.slips < need
+          ? 1
+          : Math.max(
+              1,
+              Math.ceil(((need - a.phase) * r.output) / files.filing(a) + s.part - 1e-9) - 1,
+            )
       const untilEmpty = r.draining ? (s.queue * 60) / (r.dispatch - r.input) : Infinity
       const step = Math.min(
         remaining,
@@ -524,7 +564,8 @@ export function tick(s, now = Date.now()) {
       const amount = s.part + (step * r.output) / 60
       const count = Math.floor(amount + 1e-9)
       files.fileSlips(a, step)
-      if (s.book.region) r.rates.forEach((v, i) => (s.book.region.done[i] += (v * step) / 60))
+      if (s.post) world.work(s, r, step)
+      else if (s.book.region) r.rates.forEach((v, i) => (s.book.region.done[i] += (v * step) / 60))
       credit(s, count, r)
       s.part = Math.max(0, amount - count)
       const queue = s.queue + ((r.input - r.output) * step) / 60
@@ -554,13 +595,15 @@ export function tick(s, now = Date.now()) {
     discovery: !!before.study && !s.study,
   }
 }
-export const caseSeconds = (s) => 105 * (life.has(s, 9) ? 1.5 : 1) * (life.set(s, 4) ? 1.25 : 1)
+export const caseSeconds = (s) =>
+  105 * (1 + tech.benefits(s).case / 100) * (life.has(s, 9) ? 1.5 : 1) * (life.set(s, 4) ? 1.25 : 1)
 export function completeCase(s, id, won) {
   s.games[id] = null
   if (!won) return
   const r = rates(s),
     count = Math.ceil((r.speed * caseSeconds(s)) / 60)
   const cash = s.cash
+  if (s.post) r.rates.forEach((v, i) => (s.post.done[i] += (count * v) / r.output))
   credit(s, count, r)
   s.wins[id]++
   return { n: count, pay: s.cash - cash }
@@ -583,7 +626,7 @@ export function certify(s, wait) {
 }
 export const target = life.target
 export const reformable = (s) =>
-  s.n >= target(s) && (s.book.region ? life.covered(s) : fitted(s, 5))
+  s.n >= target(s) && (s.post ? world.complete(s) : s.book.region ? life.covered(s) : fitted(s, 5))
 export const inspect = (s) => discover(s, life.quota, limit(s) / 3600)
 export function reform(s, order = 0) {
   if (!reformable(s) || !life.choices(s).includes(order)) return false
@@ -614,6 +657,7 @@ export function reform(s, order = 0) {
     trains: [],
   })
   life.begin(s, old)
+  if (s.career >= tech.ranks[2]) world.begin(s, old)
   inspect(s)
   return true
 }
@@ -629,6 +673,10 @@ export function priority(s) {
       title: due(s) ? project(s).name : 'Return the next item',
       action: due(s) ? 'install' : 'work',
     }
+  if (s.post)
+    return reformable(s)
+      ? { id: 0, action: 'reform', title: world.reviewTitle(s) }
+      : world.goal(s, rates(s))
   if (s.book.region) {
     if (reformable(s)) return { id: 0, action: 'reform', title: 'Review regional reform' }
     return life.regionalGoal(s)

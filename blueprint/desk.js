@@ -1,5 +1,8 @@
 import { release, watchUpdates } from '../updates.js'
 import { office } from './charter.js'
+import { engineering } from './engineering.js'
+import { headquarters } from './headquarters.js'
+import { scopes } from './patents.js'
 import { district } from './district.js'
 import * as m from './model.js'
 import {
@@ -176,6 +179,7 @@ const charterUI = office(s, {
     if (!m.reform(s, order)) return false
     modal.close()
     regionUI.reset()
+    hq.reset()
     focus(1, true, true, false, 0)
     save()
     return true
@@ -192,6 +196,18 @@ const regionUI = district(s, {
   archiveDesk,
   review: charterUI.review,
 })
+const workshop = engineering(s, { dialog, button, modal, save, sound, render, focus })
+const hq = headquarters(s, {
+  dialog,
+  button,
+  modal,
+  save,
+  sound,
+  render,
+  slip,
+  archiveDesk,
+  review: charterUI.review,
+})
 function changeMotion() {
   document.body.classList.toggle('still', !s.motion)
 }
@@ -201,7 +217,7 @@ function advance() {
   if (m.active(s)) $('meters').style.setProperty('--returned', s.part * 100 + '%')
   if (!cases.playing && r.backlog && r.elapsed < 4)
     toast('Margaret · We’ve mechanized the backlog.')
-  if (!cases.playing && !alerts.active && r.found && r.elapsed < 4)
+  if (!cases.playing && !alerts.active && !s.book.region && r.found && r.elapsed < 4)
     toast('Unusual property returned · Fee collected')
   if (
     !s.book.region &&
@@ -221,7 +237,7 @@ function advance() {
   }
   return r
 }
-function focus(i, plans = false, instant = false, pan = false, level) {
+function focus(i, plans = false, instant = false, pan = false, level, option) {
   if (s.book.region) return render()
   if (!m.active(s)) {
     if (!m.due(s)) return
@@ -252,6 +268,7 @@ function focus(i, plans = false, instant = false, pan = false, level) {
           ? s.study.option
           : Math.max(0, s.fits[i][tier])
   }
+  if (option != null) pick = option
   area = i
   tree = plans && i >= 0
   render()
@@ -419,12 +436,17 @@ function manual() {
     ' · $' +
     s.cash
 }
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumSignificantDigits: 3 })
 function updateMeters() {
   const r = m.rates(s)
-  $('number').textContent = fmt(s.n)
-  $('funds').textContent = money(s.cash)
-  $('speed').textContent = fmt(r.output) + '/min'
-  $('income').textContent = '$' + fmt(r.output * r.fee) + '/min'
+  const short = s.post || r.output >= 1000 || r.output * r.fee >= 1000
+  const display = short ? compact.format : fmt
+  $('number').textContent = display(s.n)
+  $('funds').textContent = '$' + display(Math.floor(s.cash))
+  $('speed').parentNode.firstChild.nodeValue = short ? 'Per min' : 'Returns'
+  $('income').parentNode.firstChild.nodeValue = short ? 'Fees/min' : 'Fees'
+  $('speed').textContent = display(r.output) + (short ? '' : '/min')
+  $('income').textContent = '$' + display(r.output * r.fee) + (short ? '' : '/min')
   $('office').textContent = replay
     ? 'Opening replay'
     : s.book.region
@@ -447,11 +469,15 @@ function nav() {
       .join('')
   }
   $('goal').innerHTML = icon('arrow-up-right', 17) + m.priority(s).title
+  // Keep the full-tree button mounted across production ticks.
+  const plateState = [area, tree, tier, pick].join()
+  if ($('plate').dataset.state === plateState) return
+  $('plate').dataset.state = plateState
   $('plate').innerHTML =
     area < 0
       ? 'M–01 · Plan'
       : tree
-        ? `<b>${pad(area + 1)}–B</b> ${m.short[area]} plans<small>One per tier · Both apply</small>`
+        ? `<b>${pad(area + 1)}–B</b> ${m.short[area]} plans<button data-do="expanded" data-id="${area * 20 + 2 * tier + pick}">All 10 tiers ${icon('chevron-right', 14)}</button>`
         : `<b>${pad(area + 1)}</b> ${m.short[area]}`
 }
 
@@ -725,8 +751,10 @@ function render() {
   $('career').hidden = !auto
   $('career').classList.toggle('new', s.book.found.length > s.book.display.length)
   $('works').classList.toggle('regional', !!s.book.region)
+  $('works').classList.toggle('director', !!s.post)
   $('district').hidden = !s.book.region
   $('plan').hidden = !!s.book.region
+  if (s.post) return hq.paint()
   if (s.book.region) return regionUI.paint()
   if (!auto) {
     if (!due) {
@@ -1012,7 +1040,7 @@ function archiveDesk() {
  <div class="spread fine"><span id="inbox"></span><span id="eta"></span></div>
  <article><small>${a.level === 4 ? 'Advance report ' + pad(a.forecast + 1) : 'Study ' + (a.level + 1) + ' / 4'} · ${need ? bill : 'First report included'}</small>
  <h3>${a.level === 4 ? report[0] : name}</h3><p>${a.level === 4 ? report[1] : copy}</p>
- ${a.level === 4 ? button('report', 'Return 40 early', true, 0) + button('report', 'Collect $' + fmt(m.rates(s).fee * 80, 2) + ' in advance', false, 1) : button('study', 'Research · ' + bill, true, a.level)}
+ ${a.level === 4 ? button('report', 'Return ' + m.reportSize(s) + ' early', true, 0) + button('report', 'Collect $' + fmt(m.rates(s).fee * 80, 2) + ' in advance', false, 1) : button('study', 'Research · ' + bill, true, a.level)}
  </article>
  <div class="spread fine"><b id="budget"></b><span>${a.staff} clerk${a.staff === 1 ? '' : 's'} · ${fmt(a.found)} unusual finds</span></div>
  ${costs('shelf', 'Expand to ' + drawers[a.shelf + 1] * a.space + ' records', price(a, 'shelf'))}
@@ -1066,7 +1094,7 @@ function lineSettings(id = s.registry.method) {
     .join('')
   dialog(
     'Line settings',
-    `<div id="methods">${choices}</div><p>${id === 4 ? (s.book.laws.includes(20) ? 'Already active with all settings.' : s.book.region ? 'Double depot capacity and gain eight offline hours. Fees fall 15%.' : desc) : desc}</p>` +
+    `<div id="methods">${choices}</div><p>${id === 4 ? (s.book.laws.includes(20) ? 'Already active with all settings.' : s.book.region ? (s.post ? '15% more returns and eight more offline hours. Fees fall 15%.' : 'Double depot capacity and gain eight offline hours. Fees fall 15%.') : desc) : desc}</p>` +
       row('Steady returns', fmt(r.speed) + '/min') +
       row('Base fees', '$' + fmt(r.income, 2) + '/min') +
       row('Filing speed', filing({ ...a, method: id }) + '/min') +
@@ -1114,7 +1142,7 @@ function plans() {
       const count = s.fits[i].filter((option) => option >= 0).length
       return button(
         'branch',
-        `<span class="case-title">${name}<small>${count}/2 fitted · ${status}</small></span>`,
+        `<span class="case-title">${name}<small>${count}/2 fitted locally · ${status}</small></span>`,
         false,
         i,
       )
@@ -1124,6 +1152,8 @@ function plans() {
     'Plans',
     button('goal', 'Next · ' + p.title, true) +
       ready +
+      button('engineering', 'Machine blueprints · 10 tiers') +
+      button('roadmap', 'Promotion map') +
       button('career', 'Charter and Museum') +
       button('rates', 'Compare station rates'),
     'Blueprint directory',
@@ -1175,7 +1205,10 @@ function settings() {
       button('notes', 'Correspondence') +
       (m.active(s)
         ? button('career', 'Charter and Museum') +
-          button('rates', s.book.region ? 'Regional routes' : 'Return line')
+          button(
+            'rates',
+            s.post ? scopes[s.post.id] : s.book.region ? 'Regional routes' : 'Return line',
+          )
         : '') +
       '<p class="fine">' +
       status +
@@ -1200,7 +1233,12 @@ function doAction(cmd, id) {
   alerts.visit(cmd, id)
   if (cmd !== 'primary' && s.sound) sound.chime(390)
   if (charterUI.act(cmd, id)) return
-  if (regionUI.act(cmd, id)) {
+  if (workshop.act(cmd, id)) return
+  if (s.post && hq.act(cmd, id)) {
+    save()
+    return
+  }
+  if (!s.post && regionUI.act(cmd, id)) {
     updateMeters()
     save()
     return
@@ -1240,7 +1278,7 @@ function doAction(cmd, id) {
           'Receipt dated yesterday',
           '<p>' +
             (id === 0
-              ? 'Forty matching claims have been returned early.'
+              ? m.reportSize(s) + ' matching claims have been returned early.'
               : 'The advance fee has been deposited. Accounts has already spent it tomorrow.') +
             '</p>' +
             button('registry', 'Back to records', true),
@@ -1434,7 +1472,8 @@ setInterval(() => {
       render()
       if (!s.book.region) map.draw()
     } else if (!s.book.region && (s.study || tree)) detail()
-    if (s.book.region) regionUI.update()
+    if (s.post) hq.update()
+    else if (s.book.region) regionUI.update()
     else {
       lineStatus()
       if (moving()) map.start()

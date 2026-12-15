@@ -55,6 +55,7 @@ export function district(
     return b ? Math.hypot(b.x - a.x, b.y - a.y) : 0
   }
   root.addEventListener('pointerdown', (e) => {
+    if (s.post) return
     if (touches.size === 0) drag = false
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
     e.target.setPointerCapture(e.pointerId)
@@ -81,7 +82,7 @@ export function district(
   root.addEventListener(
     'click',
     (e) => {
-      if (drag) e.stopPropagation()
+      if (!s.post && drag) e.stopPropagation()
     },
     true,
   )
@@ -213,6 +214,7 @@ export function district(
               0,
             )
           : '') +
+        button('engineering', 'Machine patents · ' + s.book.seals + ' Seals') +
         button('career', 'Charter and Museum') +
         button('close', 'Back to network'),
       'Hub · ' + balance(),

@@ -1,3 +1,5 @@
+import { benefits } from './patents.js'
+import * as world from './frontier.js'
 export const branches = ['Engineering', 'Administration', 'Archives', 'Logistics', 'Irregularities']
 // A root, two parallel paths and a final project requiring both.
 const paths = [[], [0], [0], [1], [2], [3, 4], [5]]
@@ -95,7 +97,11 @@ export const mandateBonus = (s) => {
     s.registry.found >= 10,
     s.registry.forecast > 0,
     s.registry.level === 4,
-    b.region ? b.region.depots.every((n) => n >= 2) : s.trains.length === 3,
+    s.post
+      ? s.post.levels.every((n) => n >= 2)
+      : b.region
+        ? b.region.depots.every((n) => n >= 2)
+        : s.trains.length === 3,
     s.cash >= 3000,
   ][b.order]
 }
@@ -108,9 +114,11 @@ export function mandateProgress(s) {
     [a.found, 10, 'heirlooms'],
     [a.forecast, 1, 'reports'],
     [a.level, 4, 'studies'],
-    d
-      ? [d.depots.filter((n) => n >= 2).length, 3, 'depots at level 2']
-      : [s.trains.length, 3, 'trains'],
+    s.post
+      ? [s.post.levels.filter((n) => n >= 2).length, 3, 'branches at level 2']
+      : d
+        ? [d.depots.filter((n) => n >= 2).length, 3, 'depots at level 2']
+        : [s.trains.length, 3, 'trains'],
     [Math.floor(s.cash), 3000, 'dollars'],
   ][s.book.order]
   return value.toLocaleString('en-US') + ' / ' + goal.toLocaleString('en-US') + ' ' + unit
@@ -132,15 +140,21 @@ export const choices = (s) =>
     ? [0, 1, 2, 3, 4, 5, 6]
     : [0, ...[0, 1, 2].map((i) => ((s.career * 3 + i + Math.floor(s.career / 2)) % 6) + 1)]
 export const target = (s) =>
-  s.book.region
-    ? Math.round(24000 * 1.34 ** Math.min(s.career - 3, 12) * (1 + Math.max(0, s.career - 15) / 4))
-    : 1000 * (s.career + 1)
+  s.post
+    ? world.target(s)
+    : s.book.region
+      ? Math.round(
+          24000 * 1.34 ** Math.min(s.career - 3, 12) * (1 + Math.max(0, s.career - 15) / 4),
+        )
+      : 1000 * (s.career + 1)
 export const award = (s) =>
   5 +
   Math.min(6, Math.floor(s.career / 2)) +
   (mandateBonus(s) ? 2 + 2 * has(s, 34) : 0) +
   Number(has(s, 11)) +
-  Number(set(s, 5))
+  Number(set(s, 5)) +
+  benefits(s).grants +
+  (s.post ? 5 * (s.post.id - 1) : 0)
 export function valid(s) {
   const b = s.book
   const int = (n) => Number.isSafeInteger(n) && n >= 0
@@ -182,7 +196,11 @@ export function valid(s) {
 export function sync(s) {
   const a = s.registry
   a.space = (has(s, 16) ? 2 : 1) * (s.book.order === 4 ? 0.5 : 1)
-  a.pace = (has(s, 15) ? 1.5 : 1) * (s.book.order === 3 ? 2 : 1) * (set(s, 2) ? 1.2 : 1)
+  a.pace =
+    (1 + benefits(s).staff / 100) *
+    (has(s, 15) ? 1.5 : 1) *
+    (s.book.order === 3 ? 2 : 1) *
+    (set(s, 2) ? 1.2 : 1)
   a.discount = has(s, 12) ? 0.75 : 1
   a.paperless = s.book.order === 4
   a.early = has(s, 31)
@@ -209,6 +227,7 @@ export function begin(s, old) {
   const b = s.book,
     a = s.registry
   sync(s)
+  s.cash += benefits(s).legacy
   if (has(s, 7)) s.cash += 50
   if (has(s, 10)) s.cash += Math.min(2000, Math.floor(old.cash * 0.1))
   if (has(s, 14)) a.staff = 2
@@ -236,7 +255,11 @@ export function factors(s) {
     a = s.registry,
     o = b.order,
     d = b.region
-  const certified = d ? d.depots.every((n) => n > 0) : s.trains.length === 3
+  const certified = s.post
+    ? s.post.levels.every((n) => n > 0)
+    : d
+      ? d.depots.every((n) => n > 0)
+      : s.trains.length === 3
   const speed =
     (1 + 0.01 * b.display.length) *
     (has(s, 0) ? 1.15 : 1) *
@@ -250,12 +273,14 @@ export function factors(s) {
     (set(s, 1) ? 1.25 : 1) *
     (o === 1 ? 0.65 : o === 2 ? 3 : o === 5 && !certified ? 0.5 : o === 6 ? 2 : 1)
   const rail = (o === 3 ? 0.8 : o === 5 ? 2 : 1) * (has(s, 24) ? 2 : 1)
-  return { speed, fee, rail }
+  const tech = benefits(s)
+  return { speed: speed * tech.speed * (1 + s.legacy * 0.02), fee: fee * tech.fee, rail }
 }
 export const towns = ['Bellhaven', 'Dunmere', 'Northwick']
 export const serviceNames = ['All stops', 'Express', 'Parcels only']
 export const fleet = (d) => d.trains.reduce((x, y) => x + y, 0)
-export const quota = (s, i) => Math.ceil((target(s) * [28, 22, 16][i]) / 100)
+export const quota = (s, i) =>
+  s.post ? world.quota(s, i) : Math.ceil((target(s) * [28, 22, 16][i]) / 100)
 export const covered = (s) => s.book.region.done.every((n, i) => n >= quota(s, i))
 export function routes(s, method = s.registry.method) {
   const b = s.book,
@@ -284,7 +309,8 @@ export function routes(s, method = s.registry.method) {
     (b.order === 3 ? 0.8 : b.order === 5 ? 1.4 : 1) *
     [1, 1.5, 0.7, 0.8, 1][method] *
     (d.service === 2 ? 0.7 : 1)
-  const rates = loaded.map((x) => x * scale)
+  const boost = benefits(s).boost
+  const rates = loaded.map((x, i) => x * scale * boost[i])
   const speed = rates.reduce((x, y) => x + y, 0)
   const premium = (loaded[1] * 0.65 + loaded[2] * 1.8) / load
   const fee =
@@ -314,6 +340,7 @@ export function regionalCost(s, kind, id) {
   return Math.ceil(
     (kind === 'train' ? 220 : kind === 'sort' ? 440 : 300) *
       1.75 ** v *
+      benefits(s).cost *
       (kind === 'train' && has(s, 12) ? 0.75 : 1) *
       (kind === 'depot' && has(s, 4) ? 0.8 : 1) *
       (has(s, 30) ? 0.9 : 1),
