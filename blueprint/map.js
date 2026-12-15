@@ -1,3 +1,4 @@
+import { capacity } from './records.js'
 import * as m from './model.js'
 export function makeMap(s, cv, onFocus, onBuild) {
   const c = cv.getContext('2d')
@@ -8,6 +9,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
     [-605, -604],
     [-1210, 0],
     [-1210, -604],
+    [-605, 604],
   ]
   const style = { details: true },
     nodes = document.querySelector('#nodes')
@@ -31,6 +33,8 @@ export function makeMap(s, cv, onFocus, onBuild) {
   let t = 0,
     pressed = 0,
     feed = 0,
+    outputFeed = 0,
+    lastRun = 0,
     journey = 0,
     ghost = false,
     installed = -1
@@ -289,6 +293,14 @@ export function makeMap(s, cv, onFocus, onBuild) {
       box(x - 6, 66, 14, 9, steel)
       bolt(x, 71)
     }
+    if (s.registry.method > 0) {
+      const method = s.registry.method
+      plaque(-48, 80, 99, ['', 'BULK', 'ASSESS', 'TRACE', 'FREIGHT'][method])
+      if (method === 3) {
+        dot(-64, 16, 14, sky, ink, 3)
+        wire('M-76 16h24 M-64 4v24', red, 1.6)
+      }
+    }
     if (installed >= 0) {
       const a = building?.id === 1 ? clamp((t - building.start) / 650, 0, 1) : 1
       const dy = -72 * (1 - a) ** 3 + 8 * Math.sin(a * 3 * Math.PI) * (1 - a)
@@ -384,6 +396,11 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function chute() {
     foot()
+    if (s.fits[2][0] === 0 || s.registry.method === 4) {
+      pipe('M38 -6V-25Q38 -40 55 -40H104', 22, amber)
+      box(92, -55, 9, 30, gold)
+      wire('M58 -45l8 5l-8 5 M70 -45l8 5l-8 5', ink, 2)
+    }
     pipe('M-33 -9V-42Q-33 -80 5 -80H76', 45, teal)
     box(55, -105, 9, 50, amber)
     box(73, -107, 13, 54, gold)
@@ -471,7 +488,44 @@ export function makeMap(s, cv, onFocus, onBuild) {
     wire('M-184 105H187', ink, 10)
     wire('M-184 103H187', sky, 4)
   }
+  function records() {
+    const a = s.registry
+    foot()
+    solid(-108, -80, 215, 152, teal, deep, pale, 11)
+    solid(-102, -112, 108, 32, gold, amber, white, 6)
+    plaque(-95, -107, 94, 'FILES 07')
+    for (let i = 0; i < 4; i++) {
+      const x = -99 + (i % 2) * 55,
+        y = -69 + Math.floor(i / 2) * 67
+      box(x, y, 49, 60, ink)
+      if (i > a.shelf) {
+        vents(x + 8, y + 14, 5, 32, steel)
+        continue
+      }
+      for (let k = 0; k < 3; k++) {
+        const full = a.files / capacity(a) > (i * 3 + k) / (3 * (a.shelf + 1))
+        box(x + 2, y + k * 19 + 2, 45, 17, full ? gold : sky, ink, 1.4)
+        box(x + 16, y + k * 19 + 7, 17, 6, white, ink, 1)
+      }
+    }
+    box(17, -62, 79, 119, deep)
+    const lift = Math.sin(Math.PI * a.phase) ** 2 * 14
+    for (let k = 0; k < a.staff; k++) {
+      const x = 28 + k * 17
+      box(x, -52, 9, 50, steel)
+      box(x - 2, -49 + lift, 13, 13, gold)
+    }
+    wheel(56, 27, 27, outputFeed * 0.01, red)
+    pipe('M19 -78V-100H88V-66', 10, amber)
+    gauge(50, -92, 23, -1.6 + (a.files / capacity(a)) * 3.2)
+    plaque(-49, 82, 98, a.files + '/' + capacity(a))
+    if (a.level >= 2) dot(93, -103, 7, a.rare > 30 ? red : gold)
+    if (a.level === 4) parcel(93, -137, true, 0.85)
+    lead(-95, -35, -113, -31, 'ARCHIVE')
+    lead(88, -26, 104, -25, 'CLERKS')
+  }
   function upgrade(id) {
+    if (id === 6) return
     const [part, level] = s.fits[id]
     if (part >= 0 && id !== 1) {
       const x = id === 0 ? -142 : 139
@@ -493,7 +547,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
     }
   }
   const built = (i) => (i < 3 ? s.auto > i : m.fitted(s, i))
-  const stations = [cabinet, press, chute, locomotive, lab, archive]
+  const stations = [cabinet, press, chute, locomotive, lab, archive, records]
   function drawRoom(i) {
     const open = built(i)
     installed = s.fits[1][0]
@@ -517,7 +571,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
       c.restore()
     }
   }
-  function line(d, live) {
+  function line(d, live, phase = feed) {
     c.save()
     if (live) {
       wire(d, ink, 33)
@@ -525,7 +579,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
       wire(d, '#193d57', 24)
       c.setLineDash([3, 11])
       c.lineCap = 'butt'
-      c.lineDashOffset = -feed
+      c.lineDashOffset = -phase
       wire(d, sky, 18)
     } else {
       c.setLineDash([9, 6])
@@ -535,8 +589,10 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function belts() {
     if (m.visible(s, 1)) line('M-740 70H25', built(1))
-    if (m.visible(s, 2)) line('M0 70H207Q260 70 260 17V-489Q260 -534 215 -534H0', built(2))
+    if (m.visible(s, 2))
+      line('M0 70H207Q260 70 260 17V-489Q260 -534 215 -534H0', built(2), outputFeed)
     if (m.visible(s, 3)) line('M-71 -534H-513', built(3))
+    if (m.visible(s, 6)) line('M-716 70H-806V674H-694', true, outputFeed * 0.4)
     if (m.visible(s, 4)) line('M-705 70H-1110', built(4))
     if (m.visible(s, 5)) {
       line('M-1210 -74V-499', built(5))
@@ -581,8 +637,14 @@ export function makeMap(s, cv, onFocus, onBuild) {
     if (cam.z > 0.85 && visibleLabel(-320, 36, 42 * cam.z)) txt('TO PRESS', -320, 36, 13, light)
     if (m.visible(s, 3) && cam.z > 0.92 && visibleLabel(-302, -575, 75 * cam.z))
       txt(built(3) ? 'TO RAILWAY' : 'PROPOSED LINK', -302, -575, 12, light)
-    if (!reduced()) {
-      parcel(-450 + ((feed * 0.53) % 260), 43, false, 0.7)
+    parcel(-440 + (feed % 300), 43, false, 0.72)
+    if (!delivery) {
+      const [x, y] = point(0.12 + 0.76 * ((outputFeed % 600) / 600))
+      parcel(x, y, true, 0.8)
+    }
+    if (m.visible(s, 6)) {
+      const a = s.registry
+      if (a.slips && a.files < capacity(a)) parcel(-806, 140 + a.phase * 440, false, 0.64)
     }
   }
   function bounds() {
@@ -590,7 +652,12 @@ export function makeMap(s, cv, onFocus, onBuild) {
     if (s.pending && m.active(s)) visible.push(zones[5])
     const xs = visible.map((p) => p[0]),
       ys = visible.map((p) => p[1])
-    return { l: Math.min(0, ...xs) - 274, r: 335, u: Math.min(0, ...ys) - 197, b: 417 }
+    return {
+      l: Math.min(0, ...xs) - 274,
+      r: 335,
+      u: Math.min(0, ...ys) - 197,
+      b: Math.max(...ys, 0) + 417,
+    }
   }
   function dimensions() {
     const { l, r, u, b } = bounds()
@@ -653,6 +720,18 @@ export function makeMap(s, cv, onFocus, onBuild) {
   ]
   let showingNodes = false
   function chart(i, focus) {
+    if (i === 6) {
+      const a = s.registry
+      wire('M0 125V177', pale, 2)
+      marker(
+        cam.z < 0.4 ? 'Files' : a.files + ' / ' + capacity(a) + ' filed',
+        0,
+        193,
+        a.files === capacity(a) ? gold : pale,
+        Math.max(60, cam.z * 430),
+      )
+      return
+    }
     const z = cam.z,
       [x, y] = zones[i],
       index = focus && m.fitted(s, i) ? tier : 0
@@ -721,8 +800,14 @@ export function makeMap(s, cv, onFocus, onBuild) {
     nodes.style.top = cy + 'px'
     nodes.style.width = halfW * 4 + 'px'
   }
+  let recordsVisible = false
   function draw() {
     if (!w || !h || !placed || !cv.clientWidth) return
+    if (recordsVisible !== m.visible(s, 6)) {
+      recordsVisible = m.visible(s, 6)
+      dimensions()
+      if (view === -1 && !trip) cam = focusPoint(-1)
+    }
     c.setTransform(ratio, 0, 0, ratio, 0, 0)
     c.fillStyle = blue
     c.fillRect(0, 0, w, h)
@@ -734,6 +819,26 @@ export function makeMap(s, cv, onFocus, onBuild) {
     c.translate(-cam.x, -cam.y)
     drawGrid()
     belts()
+    if (m.active(s)) {
+      if (!m.visible(s, 6) && m.rush(s)) {
+        c.save()
+        c.rotate(-0.05)
+        txt('FILE A COPY?', -574, 354, 18, gold)
+        wire('M-632 310Q-612 353 -660 383l16 -1M-660 383l1 -15', gold, 2)
+        c.restore()
+      }
+      if (m.visible(s, 6) && s.registry.level >= 2) {
+        obj(
+          -348,
+          548,
+          () => {
+            txt('Dated tomorrow?', 0, 0, 20, gold)
+            wire('M-85 14Q0 6 89 13', gold, 2)
+          },
+          -0.1,
+        )
+      }
+    }
     showingNodes = false
     for (let i = 0; i < zones.length; i++) {
       if (!m.visible(s, i)) continue
@@ -745,18 +850,31 @@ export function makeMap(s, cv, onFocus, onBuild) {
       )
         continue
       obj(x, y, () => {
+        if (cam.z < 0.145 && view === -1 && !trip) {
+          obj(0, 0, () => drawRoom(i), 0, 1.12)
+          marker(m.short[i], 0, -260, built(i) ? gold : light, 540 * cam.z)
+          return
+        }
         drawRoom(i)
         const compact = cam.z < home * 0.75 || view === -1
         if (compact && (!tree || i !== view))
           marker(
             i + 1 + ' ' + (cam.z < 0.37 ? m.short[i] : m.rooms[i]),
             0,
-            -156,
+            cam.z < 0.3 ? -200 : -156,
             built(i) ? gold : light,
             Math.max(58, 550 * cam.z),
           )
         chart(i, tree && i === view)
       })
+    }
+    if (m.active(s) && s.queue >= 0.999) {
+      const n = Math.floor(s.queue + 1e-6)
+      for (let j = 0; j < n; j++) {
+        parcel(159 + j * 4, 39 - j * 16, true, 0.72)
+        parcel(127 + j * 4, -576 - j * 14, true, 0.66)
+      }
+      if (cam.z > 0.55) marker(n + '/' + m.tray, 165, -51, s.queue >= m.tray ? gold : light)
     }
     nodes.hidden = !showingNodes
     if (delivery && journey > 0) {
@@ -764,6 +882,16 @@ export function makeMap(s, cv, onFocus, onBuild) {
       parcel(x, y, true, 0.83 * (1 - smooth(clamp((journey - 0.94) / 0.06, 0, 1)) * 0.99))
     }
     c.restore()
+    if (running()) queue()
+  }
+  function running() {
+    return (
+      m.active(s) &&
+      !reduced() &&
+      !document.hidden &&
+      cv.clientWidth > 0 &&
+      !document.querySelector('dialog[open]')
+    )
   }
   function focusPoint(i, plans = false) {
     if (i < 0) {
@@ -793,8 +921,12 @@ export function makeMap(s, cv, onFocus, onBuild) {
     for (let i = 0; i < zones.length; i++) {
       if (!m.visible(s, i)) continue
       const [x, y] = zones[i]
-      if (Math.abs(a.x - x) < Math.max(187, 35 / cam.z) && a.y - y > -193 && a.y - y < 371)
-        return { id: i, plans: a.y - y > 133 }
+      if (
+        Math.abs(a.x - x) < Math.max(187, 35 / cam.z) &&
+        a.y - y > (view === -1 && cam.z < 0.3 ? -330 : -193) &&
+        a.y - y < (view === -1 && cam.z < 0.3 ? 264 : 371)
+      )
+        return { id: i, plans: a.y - y > 133 && !(view === -1 && cam.z < 0.145) }
     }
   }
   function nearest() {
@@ -816,7 +948,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
     if (!cv.clientWidth) return
     resize(false)
     view = i
-    tree = plans && i >= 0
+    tree = plans && i >= 0 && i !== 6
     const next = focusPoint(i, tree),
       dist = Math.hypot(cam.x - next.x, cam.y - next.y)
     if (!placed || instant || reduced()) {
@@ -867,7 +999,25 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function frame(now) {
     raf = 0
+    if (!trip && !delivery && !building && now - t < 40) {
+      if (running()) queue()
+      return
+    }
     t = now
+    if (running()) {
+      const r = m.rates(s)
+      const elapsed = Math.min(100, now - lastRun) / 60000
+      // A full outbox pauses the press between dispatches.
+      const paused = r.blocked && s.part >= r.output / r.input
+      if (!paused) feed += elapsed * r.input * 300
+      outputFeed += elapsed * r.output * 600
+      if (!delivery) {
+        const phase = (feed % 300) / 300
+        pressed =
+          smooth(clamp((phase - 0.68) * 10, 0, 1)) * (1 - smooth(clamp((phase - 0.81) * 6, 0, 1)))
+      }
+    }
+    lastRun = now
     if (trip) {
       const u = clamp((now - trip.start) / trip.duration, 0, 1),
         v = smooth(u),
@@ -882,7 +1032,6 @@ export function makeMap(s, cv, onFocus, onBuild) {
       const u = clamp(((now - delivery.start) / delivery.duration) * 3200, 0, 3200)
       pressed = u < 285 ? smooth(u / 285) : u < 495 ? 1 : 1 - smooth(clamp((u - 495) / 430, 0, 1))
       journey = smooth(clamp((u - 610) / 2210, 0, 1))
-      feed = journey * 840
       if (delivery.follow) {
         const p = point(journey),
           a = smooth(clamp((u - 460) / 850, 0, 1)),
@@ -896,7 +1045,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
         delivery = null
         journey = 0
         pressed = 0
-        feed = 0
+        if (!m.active(s)) feed = 0
         if (follow) onFocus(2, false, true)
       }
     }
@@ -922,7 +1071,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
   }
   function panDone() {
     const i = nearest()
-    const open = i >= 0 && cam.y - zones[i][1] > 80 && cam.z >= planZoom * 0.85
+    const open = i >= 0 && i !== 6 && cam.y - zones[i][1] > 80 && cam.z >= planZoom * 0.85
     if (i !== view || open !== tree) {
       view = i
       tree = open
@@ -935,6 +1084,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
     anchor(world(p.x, p.y), p, cam.z * factor)
     panDone()
   }
+  let lastTouch = -Infinity
   const fingers = new Map()
   let startMove = null,
     moved = false,
@@ -961,6 +1111,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
     if (!fingers.size) moved = false
     else moved = true
     cv.setPointerCapture(e.pointerId)
+    lastTouch = performance.now()
     fingers.set(e.pointerId, pos(e))
     rebase()
     cv.classList.add('grab')
@@ -973,6 +1124,7 @@ export function makeMap(s, cv, onFocus, onBuild) {
       }
       return
     }
+    lastTouch = performance.now()
     fingers.set(e.pointerId, pos(e))
     const p = touchBase()
     if (!moved && distance(p, startMove.p) < 4) return
@@ -1025,6 +1177,9 @@ export function makeMap(s, cv, onFocus, onBuild) {
   new ResizeObserver(() => resize()).observe(cv)
   return {
     fly,
+    start() {
+      if (running()) queue()
+    },
     draw,
     install,
     send,
@@ -1042,6 +1197,9 @@ export function makeMap(s, cv, onFocus, onBuild) {
     scale(f) {
       if (!f) fly(view, tree)
       else zoom({ x: w / 2, y: h / 2 }, f)
+    },
+    get busy() {
+      return fingers.size > 0 || !!trip || !!delivery || performance.now() - lastTouch < 5000
     },
     get moving() {
       return !!(delivery?.follow || trip)

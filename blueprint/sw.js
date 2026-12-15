@@ -1,4 +1,4 @@
-const release = '6.0-preview.2'
+const release = '6.0-preview.3'
 const prefix = 'bureau-blueprint-'
 const cacheName = prefix + release
 const paths = [
@@ -10,6 +10,7 @@ const paths = [
   'drafts.js',
   'map.js',
   'model.js',
+  'records.js',
   'property.js',
   'departments.js',
   ...[

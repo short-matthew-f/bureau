@@ -879,10 +879,123 @@ body:not(.inCase) #toast {
   cursor: grabbing;
 }
 @media (orientation: landscape) and (max-height: 540px) and (min-width: 540px) {
-  #works:not(.line) {
+  #works {
     min-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
   #manual {
     grid-row: 2/6;
   }
+}
+
+#works #lineStatus {
+  position: absolute;
+  left: 9px;
+  top: 6px;
+  max-width: calc(100% - 160px);
+  padding: 3px 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  text-align: left;
+  border: 1px solid #8ccbc9;
+  background: #082842eb;
+  color: #b7f3dd;
+  font:
+    12px Mono,
+    monospace;
+}
+#plate:has(+ #lineStatus:not([hidden])) {
+  visibility: hidden;
+}
+#works #lineStatus b {
+  color: var(--chalk);
+  font: 11px Mono;
+}
+#works #lineStatus small {
+  font: 11px Mono;
+  color: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#works #lineStatus.warning {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+#places:has(button:nth-child(8)) button {
+  font-size: 11px;
+}
+@media (max-width: 380px) {
+  #places:has(button:nth-child(8)) button {
+    font-size: 10px;
+  }
+}
+@media (max-width: 355px) {
+  #places:has(button:nth-child(8)) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #places:has(button:nth-child(8)) button {
+    flex-direction: row;
+    min-height: 44px;
+  }
+  #works #lineStatus small {
+    font-size: 10px;
+  }
+}
+body:not(.inCase) dialog #filingDesk article {
+  padding: 12px;
+  margin: 12px 0;
+  border-left: 3px solid #c68a28;
+  background: #f6ebd1;
+}
+#filingDesk h3 {
+  font: 700 24px Cond;
+  margin: 5px 0;
+}
+#filingDesk p {
+  margin: 5px 0 10px;
+}
+.filecount {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.filecount b {
+  font: 700 24px Cond;
+}
+.filecount span {
+  font: 13px Mono;
+}
+#filebar {
+  width: 100%;
+  height: 9px;
+  accent-color: #087e77;
+}
+#filingDesk .fine {
+  font-size: 13px;
+  margin: 5px 0;
+  gap: 4px;
+}
+#methods {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+#methods button {
+  font: 600 14px DM;
+  border: 1px solid #678396;
+  border-radius: 2px;
+}
+#methods button:first-child {
+  grid-column: 1/-1;
+}
+#methods [aria-pressed='true'] {
+  background: #103554;
+  color: #fcce68;
+}
+body:not(.inCase) dialog button:disabled {
+  color: #495763;
+  background: #e6e5df;
+  border-color: #cdc9bd;
+  opacity: 1;
 }
