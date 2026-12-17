@@ -132,7 +132,7 @@
   height: 44px;
   width: 44px;
 }
-.counter {
+.case-counter {
   padding-left: 7%;
   min-width: 30%;
   border-left: 1px solid #a3a898;
@@ -200,8 +200,8 @@
   align-self: center;
 }
 .game1 {
-  --room: min(var(--rail), max(242px, calc((var(--h) - 276px - var(--padH)) / 0.78)));
-  --padH: clamp(86px, calc(var(--h) - var(--rail) * 0.78 - 276px), min(33dvh, 315px));
+  --room: min(var(--rail), max(242px, calc((var(--h) - 291px - var(--padH)) / 0.78)));
+  --padH: clamp(86px, calc(var(--h) - var(--rail) * 0.78 - 291px), min(33dvh, 315px));
 }
 .game5 {
   --reserve: clamp(86px, 17dvh, 148px);
@@ -1145,7 +1145,7 @@
     width: 39px;
     height: 39px;
   }
-  .counter {
+  .case-counter {
     padding-left: 5%;
   }
   .cue {
@@ -1262,7 +1262,7 @@
   .game2 .aux svg {
     display: none;
   }
-  .counter {
+  .case-counter {
     padding-left: 4%;
   }
 }
@@ -1424,7 +1424,7 @@
 }
 @media (orientation: portrait) and (max-height: 675px) {
   .game1 {
-    --room: min(var(--rail), max(230px, calc((var(--h) - 250px - var(--padH)) / 0.78)));
+    --room: min(var(--rail), max(230px, calc((var(--h) - 270px - var(--padH)) / 0.78)));
   }
 }
 
@@ -1589,7 +1589,7 @@
 .incoming i {
   box-shadow: none;
 }
-.game6 .counter {
+.game6 .case-counter {
   padding-left: 4%;
   min-width: 18%;
 }
@@ -1825,4 +1825,119 @@
   box-shadow:
     inset 0 0 8px #ffcf5c,
     0 0 5px #ffd765;
+}
+
+.trays .pack1 .poly {
+  rotate: -5deg;
+}
+.trays .pack2 .poly {
+  rotate: 4deg;
+}
+.trays .pack3 .poly {
+  rotate: -3deg;
+}
+.poly.ghost {
+  rotate: -4deg;
+}
+.paperfile i {
+  transform: none;
+}
+.logicgrid [data-mark] svg {
+  pointer-events: none;
+}
+.logicgrid [data-mark]:not(.matched) svg {
+  color: #a64426;
+}
+
+.scene .cue {
+  height: calc(2.5em + 11px);
+  padding-block: 4px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.game8 .ticks .empty {
+  visibility: visible;
+}
+.ticks strong {
+  font-size: 12px;
+  align-self: center;
+  width: 34px;
+  color: #ffda85;
+}
+.ticks.future strong {
+  color: #99f0ff;
+}
+.ticks.active strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ticks button.played {
+  box-shadow: inset 0 0 0 3px #fff;
+  opacity: 1;
+}
+.board .passenger {
+  position: absolute;
+  translate: -50% -50%;
+  pointer-events: none;
+  z-index: 7;
+  filter: drop-shadow(0 3px 2px #1236);
+  object-fit: contain;
+}
+.board .visited {
+  box-shadow: inset 0 0 0 3px #ffefad;
+  transition: box-shadow 0.18s;
+}
+
+.shells {
+  position: absolute;
+  left: 5px;
+  top: 5px;
+  display: flex;
+  gap: 3px;
+}
+.shells button {
+  background: #132e3b;
+  color: white;
+  border: 1px solid #fff9;
+  font: bold 13px var(--mono);
+  min-height: 40px;
+  padding: 0 10px;
+}
+.shells button[aria-pressed='true'] {
+  background: #ffcf65;
+  color: #132e3b;
+  border-color: #132e3b;
+}
+.aimGrid strong {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  font: 12px var(--mono);
+}
+
+.times .nextGold {
+  outline: 2px dashed #ffc454;
+  outline-offset: -4px;
+}
+.times .token.gold:has(+ .token.blue) {
+  width: 67%;
+}
+.times .token.blue {
+  z-index: 5;
+}
+
+@media (orientation: portrait) and (max-height: 625px) {
+  .scene {
+    gap: 4px;
+  }
+  .scene .cue {
+    font-size: 12px;
+    padding-block: 2px;
+    height: calc(2.5em + 6px);
+  }
+  .game5,
+  .game6,
+  .game8 {
+    --room: min(var(--w), max(210px, calc(var(--h) - 248px - var(--reserve))));
+  }
 }

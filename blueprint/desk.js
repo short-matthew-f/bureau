@@ -1209,7 +1209,8 @@ function settings() {
       : 'Your career saves automatically on this device.'
   dialog(
     'Settings',
-    button('sound', 'Sound · ' + (s.sound ? 'On' : 'Off')) +
+    button('caseLimit', '5 wins per game per hour · ' + (s.caseLimit ? 'On' : 'Off')) +
+      button('sound', 'Sound · ' + (s.sound ? 'On' : 'Off')) +
       button('motion', 'Motion · ' + (moving() ? 'On' : 'Off')) +
       button('notes', 'Correspondence') +
       (m.active(s)
@@ -1386,6 +1387,10 @@ function doAction(cmd, id) {
         )
       break
     }
+    case 'caseLimit':
+      s.caseLimit = !s.caseLimit
+      settings()
+      break
     case 'sound':
       s.sound = !s.sound
       if (!s.sound) sound.mute()

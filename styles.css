@@ -1944,7 +1944,7 @@ nav .attention:before {
   height: 6px;
   filter: drop-shadow(1px 2px 1px #42261159);
 }
-.files i {
+.counter .files i {
   position: absolute;
   bottom: calc(var(--layer) * 3px);
   left: 0;
@@ -1954,7 +1954,7 @@ nav .attention:before {
   background: #ffecbe;
   transform: rotate(-3deg);
 }
-.files i:nth-child(even) {
+.counter .files i:nth-child(even) {
   left: 3px;
   background: #efbb6b;
   transform: rotate(2deg);

@@ -48,11 +48,12 @@ export function clocks(g) {
     g.keys = [g.level >= 4 && pass < 210 ? a.pop() : -1, g.level >= 9 && pass < 210 ? a.pop() : -1]
     g.walls =
       g.level && pass < 200 ? a.slice(0, Math.min(n * n * 0.33, 1 + g.chapter + (g.level % 6))) : []
+    if (g.edition >= 4 && !g.level) g.walls = [6, 11, 18, 21]
     const p = clockRoute(g)
-    if (!p || (p.length < Math.min(3, 1 + g.chapter) && pass < 190)) continue
+    if (!p || (p.length < (g.edition >= 4 ? 3 : Math.min(3, 1 + g.chapter)) && pass < 190)) continue
     g.path = p
     const q = clockRoute(g, true)
-    if (!q || (q.length < Math.min(3, 1 + g.chapter) && pass < 190)) continue
+    if (!q || (q.length < (g.edition >= 4 ? 3 : Math.min(3, 1 + g.chapter)) && pass < 190)) continue
     g.turns = Math.max(p.length, q.length) + (g.chapter >= 4 ? 0 : 1)
     g.par = p.length + q.length
     g.path = []
@@ -60,7 +61,7 @@ export function clocks(g) {
   }
 }
 export const gateOpen = (g, beat) =>
-  beat > 0 && g.path[Math.min(g.path.length, beat) - 1] === g.plate
+  g.plate != null && beat > 0 && g.path[Math.min(g.path.length, beat) - 1] === g.plate
 export function moveClock(g, path) {
   for (const i of path) {
     const j = +g.replay,
@@ -93,7 +94,7 @@ export function moveClock(g, path) {
         g.note =
           g.door != null
             ? 'Gold on ▣ opens Ⅱ one beat later.'
-            : 'First route saved. Trace the blue one.'
+            : '2. Start blue at the center. Reach the blue clock without meeting gold.'
         if (g.draft?.length) {
           const old = g.draft
           delete g.draft

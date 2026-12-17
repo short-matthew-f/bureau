@@ -1,3 +1,5 @@
+import { showFlight } from './demolition.js'
+import { driveRoute } from './lessons.js'
 import { carousel, sky } from './play.js'
 import { trajectory, touches } from './routes.js'
 import { animate, element, flecks, moving, punch, resist, timeline, transient } from './motion.js'
@@ -84,8 +86,7 @@ function rain(board, f, ms) {
       },
       { transform: 'none' },
     ]
-    for (const part of item.querySelectorAll('img,b'))
-      animate(part, frames, ms, delay, 'linear')
+    for (const part of item.querySelectorAll('img,b')) animate(part, frames, ms, delay, 'linear')
     if (move?.label)
       flecks(board, ...xy(i), 6, move.label >= 50 ? '#80ffed' : '#ffc458', ms * contact + delay)
   }
@@ -219,7 +220,11 @@ export async function sortScene(g, old, x, y, drag, { chime, knock }) {
   }
 }
 
-export async function flightScene(g, { knock, chime }) {
+export async function flightScene(g, { knock, chime }, fx) {
+  if (g.blocks) {
+    if (moving()) await showFlight(g, fx, { knock, chime }, timeline)
+    return
+  }
   knock('wood')
   if (!moving()) return
   $('#surface').innerHTML = sky(g)
@@ -333,4 +338,57 @@ export async function portraitScene(old, x, { knock }) {
     flecks(el, 50, 40, 5, '#a3ffe3')
   })
   await timeline(175)
+}
+
+// Play back the actual solution, including waits, detours and closed roads.
+export async function victory(g, { chime }) {
+  if (!moving()) return
+  const road = g.id === 3
+  const board = $(road ? '.railway' : '.times')
+  const routes = road
+    ? [driveRoute(g)]
+    : [
+        [g.first, ...g.path],
+        [g.first, ...g.echo],
+      ]
+  const cells = [...board.querySelectorAll('button')]
+  const actors = routes.map((route, j) => {
+    const source = board.querySelector(road ? 'img' : j ? '.blue.token' : '.gold.token')
+    const actor = source.cloneNode(true)
+    actor.classList.add('passenger')
+    source.style.visibility = 'hidden'
+    actor.style.width = (road ? 74 : 51) / g.n + '%'
+    actor.style.height = actor.style.width
+    board.append(actor)
+    return actor
+  })
+  const total = Math.max(...routes.map((r) => r.length)) - 1
+  $('.cue').textContent = road ? 'All aboard!' : 'Both routes together · Watch the two clocks.'
+  let last = -1
+  const strips = [...document.querySelectorAll('.ticks')]
+  await timeline(Math.min(3400, total * (road ? 200 : 315)), (t) => {
+    const beat = t * total
+    const step = Math.floor(beat)
+    routes.forEach((route, j) => {
+      const a = route[Math.min(step, route.length - 1)],
+        b = route[step + 1] ?? a
+      const actor = actors[j]
+      const f = beat - step
+      actor.style.left = (100 * ((a % g.n) * (1 - f) + (b % g.n) * f + 0.5)) / g.n + '%'
+      actor.style.top =
+        (100 * (Math.floor(a / g.n) * (1 - f) + Math.floor(b / g.n) * f + 0.5)) / g.n + '%'
+      if (step !== last) {
+        cells[a].classList.add('visited')
+        strips[j]?.querySelectorAll('button')[step - 1]?.classList.add('played')
+        if (road && Math.abs(b - a) === 1) actor.style.scale = b < a ? '-1 1' : '1 1'
+      }
+    })
+    if (step !== last && (!road || step % 3 === 0)) chime(392 * 1.122 ** (step % 5))
+    last = step
+  })
+  chime(784)
+  chime(988, 95)
+  chime(1175, 195)
+  for (const route of routes) punch(cells[route.at(-1)])
+  await timeline(460)
 }

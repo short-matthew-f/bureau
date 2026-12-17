@@ -225,6 +225,8 @@ export function fresh(at = Date.now()) {
     study: null,
     read: 0,
     motion: true,
+    caseLimit: false,
+    caseTimes: Array.from({ length: 10 }, () => []),
     sound: true,
     seenCases: 0,
     announcedCases: 0,
@@ -254,6 +256,10 @@ export function restore(raw) {
     s.v = 2
   }
   if (!('book' in s)) s.book = life.charter(s.career)
+  s.caseLimit = s.caseLimit === true
+  s.caseTimes = Array.from({ length: 10 }, (_, i) =>
+    Array.isArray(s.caseTimes?.[i]) ? s.caseTimes[i].filter(Number.isFinite).slice(-5) : [],
+  )
   s.patents ??= tech.blank()
   s.post ??= null
   s.legacy ??= 0
@@ -730,4 +736,13 @@ export function priority(s) {
   if (s.study) return { id: 4, title: 'Research in progress', action: 'study' }
   if (!fitted(s, 5)) return { id: 3, title: 'Make 120 rail connections', action: 'help' }
   return { id: 5, title: 'Reach ' + target(s) + ' returns for reform', action: 'help' }
+}
+
+// Wins expire individually. A break ends as soon as the oldest win expires.
+export function allowance(s, id, now = Date.now()) {
+  if (!s.caseLimit) return { wait: 0, label: '' }
+  const wins = s.caseTimes[id].filter((t) => t > now - 3600000)
+  if (wins.length < 5) return { wait: 0, label: 5 - wins.length + ' left' }
+  const wait = Math.min(...wins) + 3600000 - now
+  return { wait, label: 'Next level in ' + Math.ceil(wait / 60000) + ' min' }
 }

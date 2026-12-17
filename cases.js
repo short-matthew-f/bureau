@@ -1,3 +1,4 @@
+import { construction, fire, bombingHint } from './demolition.js'
 import picks from './campaign.js'
 import {
   railStart,
@@ -37,74 +38,86 @@ export const games = [
   [
     'Baggage Claim',
     'baggage-claim',
-    'Match three',
+    'Carousel Crush',
     'Swipe to line up three. Four makes an express line. Five clears a cross. Corners burst in a square. Combine any two specials by swapping them.',
   ],
   [
     'Elevated Property Retrieval',
     'rocket',
-    'Sky courier',
+    'Crash Delivery',
     'Drag on the aiming pad to move the crosshair without covering the sky. Lift to fly, or slide off the pad to cancel. You can also drag on the sky. Dark clouds stop the pod.',
   ],
   [
     'Dead Letter Office',
     'mail',
-    'Mail snake',
-    'Swipe in any direction to start. Turn with a swipe, tap to pause. Streets wrap at the edges. Collect mail and spend postmarks on permanent upgrades.',
+    'Parcel Python',
+    'Swipe anywhere on the board to turn immediately. Keep dragging to turn again, or lift and swipe. Tap to pause. Pick a slower speed or one step per swipe in Upgrades. Streets wrap at the edges. Collect mail and spend postmarks on permanent upgrades.',
   ],
   [
     'Municipal Logistics',
     'route',
-    'Rail network',
+    'Local Line',
     'Tap a tile to rotate it. Connect every station to the red depot. Brass rivets hold some tracks in place.',
   ],
   [
     'The Lost & Foundry',
     'boxes',
-    'Merge',
-    'Swipe to slide the shelves. Matching values merge. Make the target or higher. If there’s a gold shelf, slide it there. Bolted crates stay put.',
+    'Merge Works',
+    'Swipe to slide the shelves. Each swipe adds a tile if there is space, even when nothing slides. Matching values merge. Make the target or higher. If there’s a gold shelf, slide it there. Bolted crates stay put.',
   ],
   [
     'Claims & Investigations',
     'fingerprint',
-    'Deduction',
-    'Each person owns one item. Use the clues to tap the correct squares. Hold a square to rule it out. Tap a clue to cross it off. Left and right follow the item order.',
+    'Whose Is It?',
+    'Each person owns one item. Tap a square once for × to rule it out, twice for ✓ to assign it, and a third time to clear it. Tap a clue to cross it off. Left and right follow the item order.',
   ],
   [
     'Records Management',
     'archive',
-    'Packing',
+    'Stack & File',
     'Drag files from the tray onto empty shelves. The preview sits just ahead of your finger. Complete a row or column to clear it. Clear every flagged space too.',
   ],
   [
     'Unclaimed Property Exchange',
     'package',
-    'Sliding crates',
+    'Gridlock',
     'Slide each crate along its long side. Clear the striped exit on the right and slide the red case to it. One full drag counts as one move.',
   ],
   [
     'Temporal Affairs',
     'hourglass',
-    'Time loops',
-    'Trace a path from the center to the gold clock. Trace another to the blue clock as your first route repeats. Collect keys on the way. Avoid sharing a tile at the same time. Tap your clerk to wait.',
+    'Borrowed Time',
+    'Drag from the center to the gold clock, then start again at the center for blue. Gold repeats your steps while you move blue. Reach both clocks without meeting on the same square. Collect matching keys first.',
   ],
   [
     'Missing Persons',
     'users',
-    'Spot the match',
+    'Double Take',
     'Find each portrait in the crowd. Compare the coat, hair, hat and glasses. The crowd changes after each find. In twin rounds, tap either of the two identical people.',
   ],
+]
+export const genres = [
+  'Match three',
+  'Physics puzzle',
+  'Mail snake',
+  'Rail connections',
+  'Number merging',
+  'Logic grid',
+  'Packing',
+  'Sliding crates',
+  'Time paths',
+  'Spot the match',
 ]
 export const sets = [
   'Left luggage|Ticket office|Rain check|Platform four|Night porter|Parcel post|Cross country|Grand tour|Express service|Last train',
   'Rooftop run|Weather vane|Evening post|High wire|Night flight|Stratosphere|Sun chasers|Cloud nine|Airmail|First light',
   'Mail room|Long streets|Post haste|Full satchel|Pigeon post|Side streets|Red priority|Last pickup|Express mail|All addresses',
-  'Local line|Switchyard|Hill country|River loop|North branch|East junction|Central rail|Intercity|Scenic route|All aboard',
+  'First departure|Switchyard|Hill country|River loop|North branch|East junction|Central rail|Intercity|Scenic route|All aboard',
   'Spare parts|Workshop|Furnace|Treasure room|Forge|Salvage yard|Assembly line|Gold rush|Clockworks|Grand invention',
   'The first file|Witnesses|Crossed wires|Paper trail|New evidence|The line up|Suspects|Cold case|Small print|Final verdict',
   'First drawer|Top shelf|Red flags|Overtime|Backlog|Archives|End of month|Spring clean|Box files|Record breaker',
   'Loading bay|Trading post|Flea market|Harbor road|Stockroom|Crowded quay|Overstock|Container yard|Night shift|Last shipment',
-  'Clockwork|Odd hours|Borrowed time|Split second|Parallel lines|Two Tuesdays|Midnight|Paradox|Second chance|Eternity',
+  'Clockwork|Odd hours|Double shift|Split second|Parallel lines|Two Tuesdays|Midnight|Paradox|Second chance|Eternity',
   'The boardwalk|On holiday|Lookalikes|Class reunion|Lost tourists|By the sea|Long weekend|Costume party|School photo|Festival',
 ]
 export const theme = (id, level) => sets[id].split('|')[Math.floor(level / 12) % 10]
@@ -127,7 +140,7 @@ function crowd(g) {
   }
   g.misses = []
 }
-export function newCase(id, level = 0, seed = seedFor(id, level), edition = 3) {
+export function newCase(id, level = 0, seed = seedFor(id, level), edition = 4) {
   const chapter = Math.floor(level / 12) % 10,
     k = level % 12
   const g = {
@@ -146,8 +159,16 @@ export function newCase(id, level = 0, seed = seedFor(id, level), edition = 3) {
   switch (id) {
     case 0:
       carouselStart(g)
+      if (edition >= 4 && level < 12) {
+        g.target += g.wanted < 0 ? 12 : 3
+        if ([1, 4, 7, 9, 11].includes(level)) g.locks[16] = level < 7 ? -1 : 1
+      }
       break
     case 1:
+      if (edition >= 4) {
+        construction(g)
+        break
+      }
       flight(g)
       if (edition >= 3) weather(g)
       break
@@ -158,12 +179,20 @@ export function newCase(id, level = 0, seed = seedFor(id, level), edition = 3) {
       break
     case 3:
       g.n = Math.min(6, 3 + Math.floor((chapter + Number(k > 7)) / 2))
+      if (edition >= 4 && level >= 1) g.n = Math.max(4, g.n)
       roads(g)
       if (edition >= 3) railStart(g)
       break
     case 4: {
       g.n = chapter >= 6 || (chapter >= 3 && k % 3) ? 5 : 4
-      g.target = 2 ** Math.min(9, 5 + Math.floor(chapter / 2) + Number(k >= 7))
+      g.target =
+        2 **
+        Math.min(
+          9,
+          5 +
+            Math.floor(chapter / 2) +
+            Number(k >= 7 || (edition >= 4 && level >= 1 && level <= 4)),
+        )
       g.bay = edition >= 3 ? -1 : (selected.bays?.[level] ?? -1)
       g.b = range(g.n ** 2).fill(0)
       if (chapter > 0 && k % 4 !== 1) {
@@ -174,10 +203,11 @@ export function newCase(id, level = 0, seed = seedFor(id, level), edition = 3) {
       for (let i = 0; i < 2 + (k % 3); i++) spawn(g)
       g.par = g.target * 0.86 + 10
       if (edition >= 3) order(g)
+      if (edition >= 4 && level >= 1 && level <= 4) g.par = 44
       break
     }
     case 5:
-      g.n = chapter === 0 && k < 5 ? 3 : chapter < 3 ? 4 : 5
+      g.n = chapter === 0 && k < (edition >= 4 ? 1 : 5) ? 3 : chapter < 3 ? 4 : 5
       createLogic(g)
       if (edition >= 3) refineClues(g)
       g.par = g.n
@@ -185,6 +215,7 @@ export function newCase(id, level = 0, seed = seedFor(id, level), edition = 3) {
     case 6: {
       g.n = 7
       g.target = Math.min(14, 3 + chapter + (k % 4))
+      if (edition >= 4 && level < 12) g.target += 2
       g.b = range(49).fill(0)
       const slots = shuffle(g, range(49))
       g.flags = slots.slice(0, chapter >= 1 && k % 3 ? 1 + Math.floor(chapter / 2) : 0)
@@ -218,6 +249,10 @@ export function newCase(id, level = 0, seed = seedFor(id, level), edition = 3) {
       g.n = Math.min(6, 4 + Math.floor((chapter + 1) / 3))
       g.target = g.twins ? 2 + Math.floor(chapter / 2) : 3 + Math.min(6, chapter) + (k % 3)
       g.left = 4
+      if (edition >= 4 && level < 12) {
+        if (level > 0) g.n = 5
+        g.target += 2
+      }
       g.par = g.target
       crowd(g)
       if (edition >= 3 && !g.twins) promenade(g)
@@ -233,6 +268,10 @@ export function assist(g) {
       g.note = g.tip?.[0] === g.tip?.[1] ? 'Tap the marked Porter.' : 'Swap the two glowing items.'
       break
     case 1: {
+      if (g.blocks) {
+        bombingHint(g)
+        break
+      }
       const a = g.shut
         ? g.paths[0]
         : g.paths.find((aim) => g.parcels.some((p) => touches(arc(aim, g.wind), p)))
@@ -323,12 +362,17 @@ export function play(g, act, x, y) {
       } else luggage(g, x)
       break
     case 1:
+      if (act === 'ammo') {
+        g.shell = x && g.blasts ? 1 : 0
+        return
+      }
       if (act === 'aim') {
         g.aim = [x, y]
         return
       }
       if (act === 'fly') g.aim = [x, y]
-      launch(g)
+      if (g.blocks) fire(g)
+      else launch(g)
       break
     case 2:
       return mailStep(g, x, y || [0, 0, 0, 0])
@@ -355,6 +399,7 @@ export function play(g, act, x, y) {
       slide(g, x)
       break
     case 5: {
+      if (act === 'claim' && g.b[x] !== y && !g.notes.includes(x * g.n + y)) act = 'exclude'
       if (act === 'clue') {
         g.cross[x] = !g.cross[x]
         break

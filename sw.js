@@ -1,4 +1,4 @@
-const release = '7.0.1'
+const release = '7.1.0'
 // The previous standalone blueprint installation keeps its existing scope and identity.
 const alias = self.location.pathname.endsWith('/blueprint/sw.js')
 const prefix = alias ? 'bureau-blueprint-' : 'bureau-v'
@@ -48,6 +48,9 @@ const assets = [
     'random',
     'routes',
     'scenes',
+    'matter',
+    'demolition',
+    'ballistics',
     'selection',
     'service',
     'sim',

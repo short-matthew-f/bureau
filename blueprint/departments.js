@@ -14,10 +14,10 @@ import {
 } from '../play.js'
 import { moving, timeline } from '../motion.js'
 import * as feel from '../feedback.js'
-import { sortScene, flightScene, foldersScene, portraitScene } from '../scenes.js'
+import { victory, sortScene, flightScene, foldersScene, portraitScene } from '../scenes.js'
 import { nightShift, invest, postOffice, mailDelay, upgrades, price } from '../mail.js'
 import { bindGestures } from '../touch.js'
-import { completeCase, department } from './model.js'
+import { completeCase, department, allowance } from './model.js'
 export function departments(s, { save, sound, dialog, toast, leave, tick }) {
   const $ = (selector) => document.querySelector(selector),
     main = $('#main'),
@@ -53,8 +53,10 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
     $('#works').hidden = id >= 0
     main.hidden = id < 0
     if (id >= 0) {
-      if (!s.games[id]) s.games[id] = newCase(id, s.wins[id])
-      else if (s.lastMoves?.[id]) undo = [s.lastMoves[id]]
+      if (!s.games[id] || (id === 1 && !s.games[id].blocks && !s.games[id].steps)) {
+        s.games[id] = newCase(id, s.wins[id])
+        if (s.lastMoves) s.lastMoves[id] = null
+      } else if (s.lastMoves?.[id]) undo = [s.lastMoves[id]]
       if (id === 2) s.games[id].pace = s.postal.pace ?? 0
     }
     render()
@@ -73,8 +75,14 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
       running = true
       render()
     }
-    if (d != null && turns.length < 2 && Math.abs((turns.at(-1) ?? active().dir) - d) !== 2)
-      turns.push(d)
+    const pending = turns.at(-1) ?? active().dir
+    if (d != null && Math.abs(pending - d) === 2 && !timer) {
+      stopMail()
+      active().note = 'Turn left or right first. You can’t reverse into your tail.'
+      render()
+      return
+    }
+    if (d != null && d !== pending && Math.abs(pending - d) !== 2 && turns.length < 2) turns.push(d)
     const buffer = $('.steering')
     if (buffer) buffer.textContent = turns.map((i) => '↑→↓←'[i]).join('')
     if (!timer) mailBeat()
@@ -148,6 +156,14 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
   ]
   function report(g) {
     const id = g.id
+    if (g.end === 'won' && s.caseLimit) {
+      s.caseTimes[id] = [...s.caseTimes[id], Date.now()].slice(-5)
+    }
+    const { wait, label: status } = allowance(s, id)
+    const next = (label) =>
+      wait
+        ? '<p>Five levels complete. ' + status + '.</p>'
+        : btn('game-' + id, label + (status ? ' · ' + status : ''), 'primary wide')
     if (g.night && g.end === 'won') {
       const idx = [12, 48, 96].indexOf(g.level)
       const times = s.postal.times
@@ -156,7 +172,7 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
       dialog(
         'Night mail delivered',
         `<p>Several letters arrived yesterday. The clocks have been notified.</p><div class="receipt">${g.steps} streets · Best ${times[idx]}</div>` +
-          btn('game-2', 'Resume day shift', 'primary wide') +
+          next('Resume day shift') +
           btn('close', 'Departments', 'sub wide'),
         'Dead Letter Office',
       )
@@ -201,7 +217,7 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
             ? 'Chapter complete'
             : 'Case closed',
         `<div class="rating">${starsHTML(rating)}</div><p>${memo}</p><div class="receipt">${reward}</div>
-    ${btn('game-' + id, (again ? 'Resume level ' : 'Next level · ') + (s.wins[id] + 1) + go, 'primary wide')}
+    ${next((again ? 'Resume level ' : 'Next level · ') + (s.wins[id] + 1) + go)}
     ${offer ? btn('loft', 'Buy sorting loft · 5 postmarks <small>+6 per hour, even offline</small>', 'sub wide') : ''}
     ${btn('tab-departments', 'Departments', 'sub wide')}`,
         games[id][2] + ' · Level ' + (g.level + 1),
@@ -238,7 +254,7 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
       play(g, act, x, y)
       if (
         g.steps !== old.steps ||
-        ['clue', 'exclude', 'pin', 'trim', 'rewind'].includes(act) ||
+        ['clue', 'exclude', 'claim', 'pin', 'trim', 'rewind'].includes(act) ||
         (g.id === 8 && act === 'trace')
       ) {
         undo.push(old)
@@ -257,7 +273,7 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
       // Quick inputs such as successive turns or swipes render immediately.
       try {
         if (g.id === 0) await sortScene(g, old, x, act === 'send' ? x : y, drag, sound)
-        if (g.id === 1 && act === 'fly') await flightScene({ ...old, aim: [x, y] }, sound)
+        if (g.id === 1 && act === 'fly') await flightScene({ ...old, aim: [x, y] }, sound, fx)
         if (fx?.placed) await foldersScene(g, old, y, sound)
         if (g.id === 9 && g.score > old.score) await portraitScene(old, x, sound)
       } catch (error) {
@@ -276,8 +292,8 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
       if (focus && !modal.open) $('[data-a="' + focus + '"]')?.focus({ preventScroll: true })
       try {
         feel.afterMove(settled, old, act, x, y, drag, fx, tiles, sound)
-        if (g.end === 'won' && [3, 4, 5, 7, 8].includes(g.id))
-          await timeline(g.id === 3 ? 320 : 220)
+        if (g.end === 'won' && [3, 8].includes(g.id)) await victory(g, sound)
+        else if (g.end === 'won' && [4, 5, 7].includes(g.id)) await timeline(220)
       } finally {
         if (g.end) {
           putGame(settled)
@@ -297,7 +313,21 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
       i = Number(v)
     if (a === 'g') return gameAction(v, Number(w), Number(n))
     if (a === 'close') modal.close()
-    if (a === 'game' && department(s, i)) navigate(i)
+    if (a === 'game' && department(s, i)) {
+      const { wait, label: status } = allowance(s, i)
+      if (wait) {
+        dialog(
+          games[i][2],
+          '<p>Five wins in the last hour. ' +
+            status +
+            '. Other games have their own limits.</p>' +
+            btn('tab-departments', 'Departments', 'primary wide'),
+          'On break',
+        )
+        return
+      }
+      navigate(i)
+    }
     if (a === 'tab') navigate()
     if (['rules', 'map', 'postshop', 'restart'].includes(a) && running) {
       stopMail()
@@ -333,7 +363,7 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
           (s.records?.[current]?.[g.level] != null
             ? 'Best unassisted · ' + s.records[current][g.level] + ' ' + units[current] + '. '
             : '') +
-          (g.edition < 3
+          (g.edition < 3 || (g.id === 1 && !g.blocks)
             ? 'This case started on the previous release. Finish or restart it to use the new rules. '
             : g.id === 7
               ? 'Direction hints cost one star. '
@@ -495,7 +525,10 @@ export function departments(s, { save, sound, dialog, toast, leave, tick }) {
     }
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopMail()
+    if (document.hidden && running) {
+      stopMail()
+      render()
+    }
   })
   return {
     action,

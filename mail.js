@@ -19,7 +19,7 @@ export function invest(s, i) {
   return true
 }
 export const mailDelay = (g) =>
-  (g.pace === 1 ? 1.7 : 1) * Math.max(158, 315 - 12 * g.chapter - 4 * (g.level % 6))
+  (g.pace === 1 ? 1.7 : 1) * Math.max(220, 360 - 12 * g.chapter - 4 * (g.level % 6))
 export function mailStart(g) {
   const n = (g.n = g.chapter < 4 ? 11 : 13),
     h = (n * n - 1) / 2
@@ -28,6 +28,7 @@ export function mailStart(g) {
   g.walls = []
   g.food = [{ p: h + 3, value: 1 }]
   g.target = 5 + g.chapter * 2 + (g.level % 4)
+  if (g.edition >= 4 && g.level < 12) g.target += 2
   g.bumps = 0
   g.bonus = 0
   // Spaced postboxes leave every street traversable, including the edge tunnels.
@@ -37,7 +38,13 @@ export function mailStart(g) {
       (i) => (i % n) % 2 === 1 && Math.floor(i / n) % 2 === 1 && Math.abs(i - h) > n,
     ),
   )
-  g.walls = spots.slice(0, Math.min(spots.length, Math.floor(g.level / 3) + (g.level % 3)))
+  g.walls = spots.slice(
+    0,
+    Math.min(
+      spots.length,
+      Math.floor(g.level / 3) + (g.level % 3) + (g.edition >= 4 && g.level < 9 ? 2 : 0),
+    ),
+  )
   stock(g)
 }
 function stock(g) {

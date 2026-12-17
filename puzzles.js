@@ -162,7 +162,7 @@ export function slide(g, d) {
       if (to !== index) tracks.push([index, to])
     }
   }
-  if (!tracks.length) return
+  if (!tracks.length && !g.b.includes(0)) return
   g.b = next
   g.steps++
   g.score += merges.length

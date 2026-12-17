@@ -1,7 +1,7 @@
 import { scope, costs, requirement } from './patents.js'
 import * as m from './model.js'
 import { nextStudy, ready } from './records.js'
-import { games } from '../cases.js'
+import { games, genres } from '../cases.js'
 import { icon, money, time } from '../ui.js'
 
 const rooms = [2, 0, 3, 4, 5]
@@ -66,11 +66,11 @@ export function caseList(s, button) {
     .sort((a, b) => Number(available(s, b)) - Number(available(s, a)))
   const list = ids
     .map((i) => {
-      const [name, , kind] = games[i]
+      const [, , kind] = games[i]
       const tag = fresh.includes(i) ? '<b class="case-new">New</b>' : ''
       return button(
         'game',
-        `<span class="case-title">${tag}${kind} · Level ${s.wins[i] + 1}<small>${name}</small></span>`,
+        `<span class="case-title">${tag}${kind} · Level ${s.wins[i] + 1}<small>${genres[i]}${s.caseLimit ? ' · ' + m.allowance(s, i).label : ''}</small></span>`,
         false,
         i,
       )

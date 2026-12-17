@@ -1,3 +1,4 @@
+import { updateAim } from './demolition.js'
 import { animate, resist } from './motion.js'
 import { tick } from './feedback.js'
 import { forecast } from './sorting.js'
@@ -100,13 +101,6 @@ export function bindGestures(main, get, move, action) {
         if (id === 3) move('pin', p.cell)
         else action('inspect-' + p.cell)
       }, 420)
-    if (id === 5)
-      p.hold = setTimeout(() => {
-        if (p !== state || p.drag) return
-        p.held = true
-        const k = Number(node.dataset.mark)
-        move('exclude', Math.floor(k / n), k % n)
-      }, 420)
     main.setPointerCapture(e.pointerId)
     if (!p.touch) e.preventDefault()
     if (id === 1) update(e)
@@ -142,6 +136,21 @@ export function bindGestures(main, get, move, action) {
     const x = e.clientX - r.left,
       y = e.clientY - r.top
     if (Math.max(Math.abs(dx), Math.abs(dy)) > 7) p.drag = true
+    // Commit the turn as soon as the finger crosses the threshold. Rebase
+    // even on a straight run so a right angle can follow without lifting.
+    if (g.id === 2) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) >= Math.max(10, step * 0.32)) {
+        const d = vert ? (dy > 0 ? 2 : 0) : dx > 0 ? 1 : 3
+        p.x = e.clientX
+        p.y = e.clientY
+        p.turned = true
+        if (p.last !== d) {
+          p.last = d
+          move('dir', d)
+        }
+      }
+      return
+    }
     if (p.drag || g.id === 1) {
       p.dir = vert ? (dy > 0 ? 2 : 0) : dx > 0 ? 1 : 3
       if (g.id === 0 && node) {
@@ -174,6 +183,7 @@ export function bindGestures(main, get, move, action) {
         pad.setAttribute('style', padMarker(p.aim))
         pad.classList.toggle('canceled', p.cancel)
         pad.classList.add('tracking')
+        if (g.blocks) return updateAim(g, p.aim, p.cancel, main)
         const path = trajectory({ ...g, aim: p.aim })
         find('#flightpath').setAttribute('points', path.join(' '))
         find('.plotArc').setAttribute('points', path.join(' '))
@@ -276,7 +286,7 @@ export function bindGestures(main, get, move, action) {
       cancel()
       return
     }
-    if (p.drag || g.id === 1) update(e)
+    if (p.drag || g.id === 1 || g.id === 2) update(e)
     cancel()
     const distance = Math.max(Math.abs(e.clientX - p.x), Math.abs(e.clientY - p.y))
     switch (g.id) {
@@ -298,8 +308,7 @@ export function bindGestures(main, get, move, action) {
         if (!p.cancel) move(p.touch && !p.drag ? 'aim' : 'fly', ...p.aim)
         break
       case 2:
-        if (distance >= 12) move('dir', p.dir)
-        else action('pause')
+        if (!p.turned && !p.drag) action('pause')
         break
       case 3:
         if (!p.drag) move('rotate', cell)

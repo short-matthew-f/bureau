@@ -4,16 +4,24 @@ import { clockRoute, trajectory, touches } from './routes.js'
 import picks from './campaign.js'
 
 function distances(g, closure) {
+  const parent = []
   const dist = [0],
     queue = [0]
   for (const i of queue)
     adj(i, g.n).forEach((j, k) => {
       if (j < 0 || dist[j] != null || !(g.b[i] & dirs[k]) || !(g.b[j] & dirs[(k + 2) % 4])) return
       if (closure?.includes(i) && closure.includes(j)) return
+      parent[j] = i
       dist[j] = dist[i] + 1
       queue.push(j)
     })
-  return { count: queue.length, dist }
+  return { count: queue.length, dist, parent }
+}
+export function driveRoute(g) {
+  const { parent, dist } = distances(g, g.closure)
+  const path = [g.station ?? dist.indexOf(Math.max(...dist))]
+  while (path[0]) path.unshift(parent[path[0]])
+  return path
 }
 export function service(g) {
   const normal = distances(g),
@@ -244,7 +252,7 @@ export function promenade(g) {
   if (g.score) g.misses = []
   g.find = g.lineup[g.score]
   g.neighbor = -1
-  if (g.level >= 5 && g.score % 3 === 1) {
+  if (g.level >= (g.edition >= 4 ? 1 : 5) && g.score % 3 === 1) {
     const target = g.b.indexOf(g.find),
       left = target % g.n > 0
     g.neighbor = g.b[target + (left ? -1 : 1)]

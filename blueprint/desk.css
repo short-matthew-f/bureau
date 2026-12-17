@@ -150,14 +150,14 @@ body:not(.inCase) {
   color: var(--gold);
   padding: 6px 13px;
 }
-.blue,
+#manual.blue,
 #sheet {
   position: relative;
   background-color: var(--blue);
   color: var(--chalk);
   overflow: hidden;
 }
-.blue {
+#manual.blue {
   background-image:
     linear-gradient(#d1edff14 1px, transparent 1px),
     linear-gradient(90deg, #d1edff14 1px, transparent 1px),

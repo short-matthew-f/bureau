@@ -1,3 +1,4 @@
+import { demolitionView } from './demolition.js'
 import { destination } from './sorting.js'
 import { nextFolder, service } from './lessons.js'
 import { pickup, gateOpen } from './routes.js'
@@ -44,6 +45,7 @@ export function carousel(g) {
   )
 }
 export function sky(g) {
+  if (g.blocks) return demolitionView(g)
   const path = trajectory(g)
   const count = g.parcels.filter((p) => pickup(g, path, p)).length
   return `<div class="airspace"><svg id="sky" viewBox="0 0 100 78" tabindex="0" role="application" aria-label="Aim by dragging, release to collect. Or use arrow keys and Enter.">
@@ -136,11 +138,11 @@ function logic(g) {
             const k = i * g.n + j,
               mark = v === j
             return btn(
-              'g-mark-' + i + '-' + j,
-              mark ? icon('check') : g.notes.includes(k) ? icon('x', 15) : '',
+              'g-claim-' + i + '-' + j,
+              mark ? icon('check') : g.notes.includes(k) ? icon('x', 20) : '',
               (mark ? 'matched ' : v >= 0 || g.b.includes(j) ? 'ruled ' : '') +
                 (g.tip?.[0] === i && g.tip[1] === j ? 'guide' : ''),
-              `data-mark="${k}" aria-label="${g.names[i]} · ${titles[j]}"`,
+              `data-mark="${k}" aria-label="${g.names[i]} · ${titles[j]} · ${mark ? 'assigned' : g.notes.includes(k) ? 'excluded' : 'open'}"`,
             )
           }),
         ]),
@@ -201,7 +203,21 @@ export function clocksBoard(g) {
       : g.first
     : (g.path.at(-1) ?? g.first)
   const blue = g.replay ? (g.echo.at(-1) ?? g.first) : -1
-  const line = j ? g.echo : g.path
+  const strip = (path, blue) =>
+    `<div class="ticks ${blue ? 'future' : 'past'} ${blue === !!j ? 'active' : ''}"><strong>${blue ? 'Blue' : 'Gold'}</strong>${range(
+      g.turns,
+    )
+      .map((i) => {
+        const filled = path[i] != null
+        const wait = path[i] === (path[i - 1] ?? g.first)
+        return btn(
+          (!blue && j ? 'g-rewind-' : 'g-trim-') + i,
+          filled ? (wait ? '·' : path[i] === g.plate ? '▣' : i + 1) : '',
+          filled ? 'filled' : blue && gateOpen(g, i) ? 'open' : 'empty',
+          filled ? `aria-label="Edit ${blue ? 'blue' : 'gold'} before beat ${i + 1}"` : 'disabled',
+        )
+      })
+      .join('')}</div>`
   return (
     `<div class="timewrap">` +
     grid(
@@ -215,44 +231,15 @@ export function clocksBoard(g) {
           `${p !== -1 ? icon('clock-3', 28) : k !== -1 && !(k ? g.echo : g.path).includes(i) ? icon('key-round') : ''}
   ${g.plate === i ? '<b class="switch">▣</b>' : ''}${g.door === i ? '<b class="shutter">' + (gateOpen(g, g.echo.length) ? '✓' : 'Ⅱ') + '</b>' : ''}
   ${gold === i ? '<i class="token gold"></i>' : ''}${blue === i ? '<i class="token blue"></i>' : ''}${i === g.first ? '<i class="origin"></i>' : ''}`,
-          (g.walls.includes(i) ? 'wall ' : '') +
+          (g.replay && g.path[g.echo.length] === i ? 'nextGold ' : '') +
+            (g.walls.includes(i) ? 'wall ' : '') +
             ([0, 1].includes(p) ? 'clock ' : '') +
             ['gold', 'blue'][Math.max(p, k)],
         )
       }),
       'times',
     ) +
-    `<svg class="paths" viewBox="0 0 ${n} ${n}">${g.draft?.length ? '<g opacity=".35">' + lines(g.draft, 1) + '</g>' : ''}${lines(g.path, 0)}${lines(g.echo, 1)}${g.tip ? lines(g.tip, j, true) : ''}</svg></div>${
-      g.replay
-        ? '<div class="ticks past">' +
-          range(g.turns)
-            .map((i) =>
-              btn(
-                'g-rewind-' + i,
-                g.path[i] == null ? '' : g.path[i] === g.plate ? '▣' : i + 1,
-                g.path[i] == null ? 'empty' : 'filled',
-                g.path[i] == null
-                  ? 'disabled'
-                  : 'aria-label="Edit gold before beat ' + (i + 1) + '"',
-              ),
-            )
-            .join('') +
-          '</div>'
-        : ''
-    }<div class="ticks">${range(g.turns)
-      .map((i) =>
-        btn(
-          'g-trim-' + i,
-          i < line.length
-            ? (i && line[i] === line[i - 1]) || (!i && line[i] === g.first)
-              ? '·'
-              : String(i + 1)
-            : '',
-          i < line.length ? 'filled' : g.replay && gateOpen(g, i) ? 'open' : '',
-          i < line.length ? 'aria-label="Rewind to beat ' + i + '"' : 'disabled',
-        ),
-      )
-      .join('')}</div>`
+    `<svg class="paths" viewBox="0 0 ${n} ${n}">${g.draft?.length ? '<g opacity=".35">' + lines(g.draft, 1) + '</g>' : ''}${lines(g.path, 0)}${lines(g.echo, 1)}${g.tip ? lines(g.tip, j, true) : ''}</svg></div>${strip(g.path, false)}${strip(g.echo, true)}`
   )
 }
 const coats = ['#fab734', '#5aa1ca', '#e96e55', '#5eaf90', '#b78bc3']
@@ -320,6 +307,8 @@ export function field(g) {
 export const starsHTML = (v = 0) =>
   `<span class="stars">${[1, 2, 3].map((j) => `<i class="${j <= v ? 'bright' : ''}">${icon('star', 16)}</i>`).join('')}</span>`
 export function manual(g) {
+  if (g.blocks)
+    return 'Free every parcel by hitting it or knocking it down. Drag on the pad and lift to fire. Right goes farther, up flies higher. Slide off to cancel. Break glass or wood under a tower. Red charges chain together. Steel deflects shots. Save your single Blast for a cluster. Break five supports in one launch for a bonus shot once per level.'
   const text = g.lineup
     ? 'Match the portrait. People stay in place between tickets.'
     : games[g.id][3]
@@ -333,10 +322,10 @@ export function manual(g) {
         'Pick up the red case and deliver it to the folder for three extra marks. The gate opens while your train covers ▣. Set speed in Upgrades.',
         'Open ends have white dots. Hold to pin or release a tile. Swipe left to reverse. The hospital H must stay connected without the striped link. Meet any posted distance limit.',
         'Drag slowly to preview the next arrival. A new tile merges only once per swipe. Look for the gold shelf on delivery orders.',
-        'A second tap confirms reassignment. Review highlighted clues after a hint. Revising a claim is free.',
+        'Checking a square moves that item to its new owner. Hints highlight the relevant clues. Revising a claim is free.',
         'Both brass clips must clear together. The small shape marked Next is the largest file coming in the next tray.',
         'Tap the slide count to set a bookmark or return to it. The first hint highlights shortest openings free. Ask again for the direction.',
-        'Gold must stand on ▣ one beat before blue enters Ⅱ. Tap the time strip to wind back the current route. Tap a gold beat to revise the first route. The valid part of blue stays.',
+        'Each step takes one beat. A dashed gold square shows where gold goes next. Tap blue to wait. Tap any numbered beat to redo it. When there’s a gate, gold must step on ▣ one beat before blue enters Ⅱ.',
         'Hold a portrait to inspect it. When a ticket shows a neighbor, choose the indicated seat in the same row. Four misses reveal a row.',
       ][g.id]
     )
@@ -357,6 +346,10 @@ export function manual(g) {
   )
 }
 export function advice(g, running) {
+  if (g.blocks)
+    return g.shell
+      ? 'Blast breaks a whole cluster. Drag to aim and lift to fire.'
+      : 'Free the parcels. Drag on the pad, lift to fire. Red charges explode.'
   if (g.edition >= 3) {
     if (g.id === 0) {
       if (g.level === 5 && !g.steps) return 'Swap P and ↔ to fly a whole line.'
@@ -402,20 +395,20 @@ export function advice(g, running) {
       ? 'Clear the gold tape and meet the quota.'
       : 'Swipe to match 3. Four makes an express label.',
     'Drag on the pad to aim. Lift to fly.',
-    running ? 'Swipe to turn. Tap to pause.' : 'Swipe to start. Streets wrap at the edges.',
+    running ? 'Swipe or drag to steer. Tap to pause.' : 'Swipe to start. Change speed in Upgrades.',
     'Tap to rotate. Connect all stops to the red van.',
     g.bay >= 0
       ? 'Slide a ' + g.target + ' onto the gold shelf.'
-      : 'Swipe to merge equals. Reach ' + g.target + '.',
-    g.clues?.length > 3
-      ? g.clues.length + ' clues · Scroll to see more. Hold to exclude.'
-      : 'Tap to assign. Hold to rule out a square.',
+      : 'Merge equals to ' + g.target + '. Every swipe adds a tile.',
+    'Tap once for ×, twice for ✓, again to clear.',
     g.flags?.length
       ? 'Clear flagged spaces and complete lines.'
       : 'Drag files to fill complete rows or columns.',
     'Slide the red case out through the right side.',
-    (g.replay ? 'Trace blue · Tap a gold beat to edit.' : 'Draw to the gold clock.') +
-      (g.keys?.[+g.replay] >= 0 ? ' Get the key first.' : ' Start at the center.'),
+    (g.replay
+      ? '2. Reach blue’s clock. Avoid gold. Tap blue to wait.'
+      : '1. Drag from the center to the gold clock. No diagonals.') +
+      (g.keys?.[+g.replay] >= 0 ? ' Get the key first.' : ''),
     g.twins
       ? 'Two portraits are identical. Tap either twin.'
       : g.lineup
@@ -426,7 +419,7 @@ export function advice(g, running) {
 export function stats(g) {
   const { score: q, target: t, steps: n, par } = g
   const pair = (a, title, value, b, v) =>
-    `<div class="objective">${a}<span><small>${title}</small><b>${value}</b></span></div><div class="counter"><small>${b}</small><b>${v}</b></div>`
+    `<div class="objective">${a}<span><small>${title}</small><b>${value}</b></span></div><div class="case-counter"><small>${b}</small><b>${v}</b></div>`
   const ratio = (a, b) => fmt(a) + ' <i>/ ' + fmt(b) + '</i>'
   switch (g.id) {
     case 0:
@@ -447,7 +440,7 @@ export function stats(g) {
       return pair(
         sprite(6),
         g.wind ? (g.wind < 0 ? 'Tailwind' : 'Headwind') : 'Recovered',
-        ratio(q, q + g.parcels.length),
+        ratio(q, g.blocks ? g.target : q + g.parcels.length),
         'Flights',
         g.left,
       )
@@ -544,7 +537,7 @@ export function postalPanel(s) {
   )
 }
 export function playView(g, history, postal, running = false, practice = false) {
-  const [name] = games[g.id],
+  const name = games[g.id][2],
     ch = g.chapter
   const link = (act, ico, label, extra = '') => btn(act, icon(ico, 19) + label, 'aux', extra)
   return `<article class="scene game${g.id}" style="--place:url(art/cases/s${backdrop(g)}.webp)">
