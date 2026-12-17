@@ -1,3 +1,4 @@
+import { operational, permanent } from './upgrade-labels.js'
 import * as c from './career.js'
 import * as m from './model.js'
 import { fmt, money, time } from '../ui.js'
@@ -199,7 +200,8 @@ export function district(
       price = c.regionalCost(s, 'sort')
     dialog(
       'Network plan',
-      `<p>Municipal sorting feeds all three lines. When requests exceed supply, each line gets a proportional share.</p>
+      operational('Trains, depots, sorting and service mode reset at reform.') +
+        `<p>The railway now earns your income. When demand exceeds sorting capacity, each line gets a proportional share.</p>
   ${row('Routing demand', fmt(r.load) + ' / ' + fmt(r.supply))}${row('Returns', '<span id="railCount"></span> / ' + fmt(m.target(s), 0))}${eta()}
   <div class="routeModes">${c.serviceNames.map((label, i) => `<button data-do="service" data-id="${i}" aria-pressed="${i === d.service}">${label}</button>`).join('')}</div>
   <p class="fine">${['Normal capacity and fees.', '45% larger trains. Fees fall 45%.', 'Double fees. Returns slow 30%.'][d.service]} ${fmt(r.speed)}/min · $${fmt(r.fee, 2)} each.</p>` +
@@ -214,6 +216,7 @@ export function district(
               0,
             )
           : '') +
+        permanent('Follow you to every office', 'Patents') +
         button('engineering', 'Machine patents · ' + s.book.seals + ' Seals') +
         button('career', 'Charter and Museum') +
         button('close', 'Back to network'),
@@ -232,7 +235,8 @@ export function district(
         : ''
     dialog(
       towns[i],
-      row('Delivered', delivered(i)) +
+      operational('Train and depot upgrades reset at reform.') +
+        row('Delivered', delivered(i)) +
         eta() +
         row('Train capacity', fmt(r.wagons[i]) + '/min') +
         row('Depot capacity', fmt(r.limits[i]) + '/min') +

@@ -398,10 +398,10 @@ body:not(.inCase) {
 }
 #works #nodes .owned {
   color: var(--navy);
-  background: #a6e8d7;
+  background: #95d6ff;
 }
 #works #nodes button[aria-pressed='true'] {
-  outline: 2px solid var(--gold);
+  outline: 2px solid #95d6ff;
   outline-offset: 1px;
   border-color: var(--navy);
 }

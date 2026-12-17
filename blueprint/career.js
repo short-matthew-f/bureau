@@ -223,13 +223,14 @@ export function buy(s, i) {
   sync(s)
   return true
 }
+export const carriedCash = (s) => (has(s, 10) ? Math.min(2000, Math.floor(s.cash * 0.1)) : 0)
 export function begin(s, old) {
   const b = s.book,
     a = s.registry
   sync(s)
   s.cash += benefits(s).legacy
   if (has(s, 7)) s.cash += 50
-  if (has(s, 10)) s.cash += Math.min(2000, Math.floor(old.cash * 0.1))
+  s.cash += carriedCash(old)
   if (has(s, 14)) a.staff = 2
   if (has(s, 17)) a.level = 1
   if (has(s, 18)) a.files = Math.min(60, old.registry.files, 12 * a.space)

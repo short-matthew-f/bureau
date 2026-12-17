@@ -1,3 +1,4 @@
+import { operational, permanent } from './upgrade-labels.js'
 import * as w from './frontier.js'
 import * as m from './model.js'
 import { scopes } from './patents.js'
@@ -195,7 +196,7 @@ export function headquarters(
         (w.brief(s) ? button('grants', 'Choose a policy grant', true) : '') +
         (p.id === 4 ? clock() : '') +
         (p.id === 6 ? hint() : '') +
-        `<h3>Office policy</h3>` +
+        operational('Policies, grants and branch levels reset at reform.') +
         c.modes
           .map((mode, i) => {
             const copy = { ...s, post: { ...p, mode: i } }
@@ -211,6 +212,7 @@ export function headquarters(
         ids
           .map((i) => button('tune', `${name(i)} <small data-progress="${i}"></small>`, false, i))
           .join('') +
+        permanent('Follow you to every office', 'Patents') +
         button('engineering', 'Machine patents · ' + s.book.seals + ' Seals') +
         button('roadmap', 'Promotion map') +
         button('close', 'Back to work'),
@@ -302,7 +304,8 @@ export function headquarters(
     const delta = m.rates(next).output - r.output
     dialog(
       name(i),
-      `<section class="order"><div class="spread"><b>${fmt(r.rates[i])}/min</b><span data-progress="${i}"></span></div><p>${note(i, r)}</p></section>` +
+      operational('Branch upgrades reset at reform.') +
+        `<section class="order"><div class="spread"><b>${fmt(r.rates[i])}/min</b><span data-progress="${i}"></span></div><p>${note(i, r)}</p></section>` +
         (isFinite(price)
           ? button(
               'develop',
@@ -331,7 +334,8 @@ export function headquarters(
     const p = s.post
     dialog(
       'Policy grant',
-      `<p>At 25%, 50% and 75% of your target, the Treasury authorizes one exception. It lasts until reform.</p>` +
+      operational('Grants expire at reform.') +
+        '<p>Choose one grant at 25%, 50% and 75% of your target.</p>' +
         ['+20% overall returns', '+60% fees', '+35% output at ' + name((3 - (p.round % 3)) % 3)]
           .map((label, k) => button('brief', label, false, k))
           .join('') +
@@ -429,6 +433,7 @@ export function headquarters(
                 : '<p class="fine">Unfiled disposition</p>',
             )
             .join('') +
+            permanent('Endowments apply in every universe.') +
             button('legacy', 'Endow a universe · 20 Seals', s.book.seals >= 20, 0) +
             `<p>Each endowment adds 2% to the permanent output multiplier. Currently +${2 * s.legacy}%. You hold ${s.book.seals} Seals.</p>`,
           'Archive · File 000',

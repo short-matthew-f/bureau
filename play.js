@@ -503,7 +503,7 @@ export function postalPanel(s) {
   const p = s.postal
   return (
     btn('pace', 'Pace · ' + ['Normal', 'Relaxed', 'One step per swipe'][p.pace ?? 0], 'sub wide') +
-    `<p><b>${fmt(Math.floor(p.ink))} postmarks</b> · ${p.delivered} deliveries · ${p.ranks[0] * 6}/hour</p><p class="fine">File routes to bank your earnings. These upgrades stay after retirement.</p>` +
+    `<p><b>${fmt(Math.floor(p.ink))} postmarks</b> · ${p.delivered} deliveries · ${p.ranks[0] * 6}/hour</p><p class="fine">Postal upgrades are permanent. You keep them through every reform.</p>` +
     (p.times
       ? '<p class="fine">Night mail · Optional circuits for personal records. Your day shift stays saved.</p>' +
         p.times

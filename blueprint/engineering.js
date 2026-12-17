@@ -1,3 +1,4 @@
+import { operational, permanent, tierKey } from './upgrade-labels.js'
 import * as t from './patents.js'
 import * as m from './model.js'
 import * as c from './career.js'
@@ -12,7 +13,7 @@ export function engineering(s, { dialog, button, modal, save, sound, render, foc
   const active = (i, j) => (j < 2 ? s.fits[i][j] : (s.patents[i][j - 2] ?? -1))
   function reason(i, j) {
     if (j >= 2) return t.requirement(s, i, j - 2)
-    return s.book.region ? 'Municipal service automated' : m.requirement(s, i, j)
+    return s.book.region ? 'Municipal office retired' : m.requirement(s, i, j)
   }
   function list() {
     const cards = m.rooms
@@ -33,7 +34,8 @@ export function engineering(s, { dialog, button, modal, save, sound, render, foc
       .join('')
     dialog(
       'Machine blueprints',
-      '<p class="fine">The first two tiers run locally. Tiers 3–10 stay with you through every promotion. Fund a tier once with Seals. Switch its two patents for free.</p>' +
+      tierKey(!!s.book.region) +
+        `<p class="fine">${s.book.region ? 'The municipal line no longer earns income. Your patents still work in this office.' : 'Spend cash on fittings and Seals on patents.'} Each funded tier adds one effect. Switch options for free.</p>` +
         cards +
         button('roadmap', 'Promotion map') +
         button('career', 'Charter and Museum'),
@@ -49,12 +51,23 @@ export function engineering(s, { dialog, button, modal, save, sound, render, foc
         : 0
     dialog(
       'Promotion map',
-      `<p class="fine">One office at a time. Your cases, Museum, Charter and patents travel with you. A signature is always required.</p><div class="ladder">${t.scopes.map((title, i) => `<article class="${current === i ? 'here' : ''}"><small>${current === i ? 'Current office' : i < current ? '✓ Completed' : 'Reform ' + (t.ranks[i] + offset)}</small><strong>${title}</strong><p>${i < 2 ? ['Automate the line and recover 1894.', 'Connect three towns by rail.'][i] : chapters[i].intro}</p></article>`).join('')}</div>` +
+      `<p class="fine">Each promotion replaces the current office and its income. Your cases, Museum, Charter and patents travel with you.</p><div class="ladder">${t.scopes.map((title, i) => `<article class="${current === i ? 'here' : ''}"><small>${current === i ? 'Current office' : i < current ? '✓ Completed' : 'Reform ' + (t.ranks[i] + offset)}</small><strong>${title}</strong><p>${i < 2 ? ['Automate the line and recover 1894.', 'Connect three towns by rail.'][i] : chapters[i].intro}</p></article>`).join('')}</div>` +
         button('engineering', 'Machine blueprints') +
         button('close', 'Back to work'),
       'Career · ' + s.career + (s.career === 1 ? ' reform' : ' reforms'),
     )
   }
+  // Only frame the selected row on entry or rotation. Never pin it while browsing.
+  function frameSelection(scroller, current) {
+    const bottom = current.offsetTop + current.offsetHeight
+    if (bottom <= scroller.clientHeight) scroller.scrollTop = 0
+    else scroller.scrollTop = current.offsetTop - (scroller.clientHeight - current.offsetHeight) / 2
+  }
+  window.addEventListener('resize', () => {
+    const selected = modal.querySelector('.tech-scroll [aria-pressed="true"]')
+    if (modal.open && selected)
+      frameSelection(selected.closest('.tech-scroll'), selected.closest('section'))
+  })
   function drawTree(keep = false) {
     const y = keep ? modal.querySelector('.tech-scroll')?.scrollTop : 0
     const choices = (j) =>
@@ -67,18 +80,29 @@ export function engineering(s, { dialog, button, modal, save, sound, render, foc
       const status =
         rule ||
         (installed >= 0
-          ? '✓ Fitted'
+          ? j < 2
+            ? '✓ Fitted'
+            : '✓ Funded'
           : j < 2
             ? money(m.cashFor(machine, j, s))
             : seals(t.costs[j - 2]))
-      return `<section data-level="${j}" class="${rule ? 'sealed' : ''}"><div><b>${String(j + 1).padStart(2, '0')}</b> ${rule ? icon('lock', 12) : ''}${status}</div>${choices(
-        j,
-      )
-        .map(
-          ({ name }, k) =>
-            `<button data-do="inspectPatent" data-id="${2 * j + k}" class="${installed === k ? 'fitted' : ''}" aria-pressed="${j === level && side === k}">${installed === k ? '✓ ' : ''}${name}</button>`,
+      const heading =
+        j === 0
+          ? operational(s.book.region ? 'Retired' : 'Reset at reform', 'Fittings · 1–2')
+          : j === 2
+            ? permanent('Permanent', 'Patents · 3–10')
+            : ''
+      return (
+        heading +
+        `<section data-level="${j}" class="${j < 2 ? 'fitting-row' : 'patent-row'} ${rule ? 'sealed' : ''}"><div><b>${String(j + 1).padStart(2, '0')}</b> ${rule ? icon('lock', 12) : ''}${status}</div>${choices(
+          j,
         )
-        .join('')}</section>`
+          .map(
+            ({ name }, k) =>
+              `<button data-do="inspectPatent" data-id="${2 * j + k}" class="${installed === k ? 'fitted' : ''}" aria-pressed="${j === level && side === k}">${installed === k ? '✓ ' : ''}${name}</button>`,
+          )
+          .join('')}</section>`
+      )
     }).join('')
     const entry = choices(level)[side]
     const why = reason(machine, level)
@@ -103,26 +127,33 @@ export function engineering(s, { dialog, button, modal, save, sound, render, foc
           : '<p>' + why + '</p>'
         : `<button class="primary wide" data-do="patent" data-id="${data}" ${why || own === side || price > s.book.seals ? 'disabled' : ''}>${label}</button>`
     const preview = level < 2 ? entry.sub + ' · ' + entry.desc : entry.desc + '. ' + context(entry)
+    const duration =
+      level < 2
+        ? operational(
+            s.book.region ? 'Retired' : 'Resets at reform',
+            'Tier ' + (level + 1) + ' · Fitting',
+          )
+        : permanent(
+            'Permanent' + (price ? ' · ' + seals(price) : ''),
+            'Tier ' + (level + 1) + ' · Patent',
+          )
     dialog(
       m.rooms[machine],
-      `<div class="tech-scroll blueprint" tabindex="0">${rows}</div><section class="tech-detail"><small>Tier ${level + 1} · ${level < 2 ? 'Local fitting' : 'Permanent · ' + (price ? seals(price) + ' · ' : '') + seals(s.book.seals) + ' held'}</small><h3>${entry.name}</h3><p>${preview}</p><div><button class="sub" data-do="engineering">Machines</button>${action}</div></section>`,
-      'One per tier · Effects stack',
+      `<div class="tech-scroll blueprint" tabindex="0">${rows}</div><section class="tech-detail">${duration}<h3>${entry.name}</h3><p>${preview}</p><div><button class="sub" data-do="engineering">Machines</button>${action}</div></section>`,
+      seals(s.book.seals) + ' · Free switches',
     )
     const scroller = modal.querySelector('.tech-scroll')
     const current = scroller.querySelector('[data-level="' + level + '"]')
-    scroller.scrollTop = keep
-      ? y
-      : current.offsetTop - (scroller.clientHeight - current.offsetHeight) / 2
     if (keep) {
-      const btn = current.querySelector('[aria-pressed=true]')
-      btn.focus({ preventScroll: true })
-      const top = current.offsetTop
+      scroller.scrollTop = y
+      current.querySelector('[aria-pressed=true]').focus({ preventScroll: true })
       if (
-        top < scroller.scrollTop ||
-        top + current.offsetHeight > scroller.scrollTop + scroller.clientHeight
+        current.offsetTop >= y &&
+        current.offsetTop + current.offsetHeight <= y + scroller.clientHeight
       )
-        scroller.scrollTop = top - (scroller.clientHeight - current.offsetHeight) / 2
+        return
     }
+    frameSelection(scroller, current)
   }
   function context(entry) {
     const idx = ['first', 'second', 'third'].indexOf(entry.key)
@@ -130,7 +161,7 @@ export function engineering(s, { dialog, button, modal, save, sound, render, foc
       return (
         'Applies to ' +
         (s.post ? chapters[s.post.id].names : s.book.region ? c.towns : m.short)[idx] +
-        '.'
+        ' now. Follows the same branch position after promotion.'
       )
     if (entry.key === 'discount') return 'Applies to fittings, rail and branch upgrades.'
     if (entry.key === 'museum')

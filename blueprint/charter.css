@@ -103,20 +103,99 @@ body:not(.inCase) dialog .order {
   background: #103453;
   color: #ffcd64;
 }
-.reform-receipt {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 7px 10px;
-  font-size: 13px;
-  line-height: 1.38;
-  padding: 8px;
-  background: #e8eee6;
-  border-left: 2px solid #357866;
+/* Duration is repeated in words and symbols, including on narrow screens. */
+.duration {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  margin: 6px 0;
+  border-left: 3px solid var(--stripe);
+  font: 500 13px/1.32 DM;
+  text-align: left;
+  color: var(--tone);
+  background: var(--tint);
+  text-transform: none;
+  letter-spacing: normal;
 }
-.reform-receipt b {
-  font: 12px Mono;
-  text-transform: uppercase;
-  color: #30556a;
+.operational {
+  --stripe: #2581bc;
+  --tint: #dceefa;
+  --tone: #104970;
+}
+.permanent {
+  --stripe: #d99310;
+  --tint: #ffe9ae;
+  --tone: #643c05;
+}
+.duration strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 700 16px/1.1 Cond;
+  white-space: nowrap;
+}
+.duration strong svg {
+  flex: none;
+}
+#modal .wide + .duration {
+  margin-top: 13px;
+}
+#works.fittings #caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font: 600 12px/1.2 DM;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#caption .duration {
+  margin: 0;
+  padding: 2px 6px;
+  flex: none;
+}
+#caption .duration strong {
+  font: 700 12px/1.2 DM;
+}
+#caption .duration svg {
+  width: 13px;
+  height: 13px;
+}
+@media (max-width: 355px), (orientation: landscape) {
+  #works.fittings #caption {
+    font-size: 11px;
+  }
+  #caption .duration {
+    padding: 2px 4px;
+  }
+  #caption .duration strong {
+    font-size: 11px;
+  }
+}
+.reform-receipt {
+  margin: 9px 0;
+  display: grid;
+  gap: 5px;
+}
+.reform-receipt .duration {
+  display: grid;
+  grid-template-columns: 83px 1fr;
+  align-items: start;
+  gap: 6px;
+  margin: 0;
+}
+.reform-receipt .restart {
+  display: grid;
+  gap: 3px;
+  background: #e0efe8;
+  color: #133e39;
+  border-left: 3px solid #218173;
+  font: 500 13px/1.32 DM;
+  padding: 7px 9px;
+}
+.restart strong {
+  font: 700 17px/1.12 Cond;
 }
 .charterTree {
   display: grid;
@@ -400,6 +479,29 @@ body:not(.inCase) #modal:not([open]):has(.tech-scroll) {
   scrollbar-width: thin;
   touch-action: pan-y;
 }
+.tech-scroll .duration,
+.tech-detail .duration {
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 8px;
+}
+.tech-scroll .duration {
+  margin-bottom: 4px;
+}
+.tech-scroll .duration.permanent {
+  margin-top: 6px;
+}
+.tech-scroll .duration span,
+.tech-detail .duration span {
+  text-align: right;
+  font-weight: 700;
+}
+.tech-scroll .patent-row {
+  --wire: #ffcf71;
+}
+.tech-scroll .fitting-row {
+  --wire: #95d6ff;
+}
 .tech-scroll section {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -416,20 +518,20 @@ body:not(.inCase) #modal:not([open]):has(.tech-scroll) {
   top: 0;
   height: 100%;
   left: 50%;
-  border-left: 2px solid #83d9d2;
+  border-left: 2px solid var(--wire);
 }
 .tech-scroll section:after {
   left: 24%;
   right: 24%;
   top: 19px;
   height: 30px;
-  border: 2px solid #83d9d2;
+  border: 2px solid var(--wire);
   border-bottom: 0;
 }
 .tech-scroll .sealed:after,
 .tech-scroll .sealed:before {
-  border-color: #9cbfd3;
   border-style: dashed;
+  opacity: 0.6;
 }
 .tech-scroll section div {
   display: flex;
@@ -438,12 +540,12 @@ body:not(.inCase) #modal:not([open]):has(.tech-scroll) {
   grid-column: 1/-1;
   gap: 5px;
   background: #082842;
-  border: 1px solid #85cbc9;
+  border: 1px solid var(--wire);
   font: 11px Mono;
   padding: 4px 7px;
 }
 .tech-scroll section div b {
-  color: #ffcb5c;
+  color: var(--wire);
 }
 .tech-scroll button {
   background: #0a2b46;
@@ -459,11 +561,11 @@ body:not(.inCase) #modal:not([open]):has(.tech-scroll) {
   border-style: dashed;
 }
 .tech-scroll .fitted {
-  background: #99e8d4;
+  background: var(--wire);
   color: #082842;
 }
 .tech-scroll button[aria-pressed='true'] {
-  outline: 2px solid #ffcb5c;
+  outline: 2px solid var(--wire);
   outline-offset: 2px;
 }
 .tech-detail {
@@ -474,7 +576,7 @@ body:not(.inCase) #modal:not([open]):has(.tech-scroll) {
   min-height: 2.5em;
   margin: 3px 0;
 }
-.tech-detail > div,
+.tech-detail > div:not(.duration),
 .dials {
   display: flex;
   gap: 6px;
@@ -569,7 +671,7 @@ body:not(.inCase) #modal:not([open]):has(.tech-scroll) {
   .tech-detail {
     overflow: auto;
   }
-  .tech-detail > div {
+  .tech-detail > div:not(.duration) {
     flex-wrap: wrap;
   }
   .tech-detail > div button {

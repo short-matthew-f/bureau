@@ -1,3 +1,4 @@
+import { operational, permanent } from './upgrade-labels.js'
 import { release, watchUpdates } from '../updates.js'
 import { office } from './charter.js'
 import { engineering } from './engineering.js'
@@ -40,7 +41,7 @@ const notes = [
   'Congratulations. We have successfully mechanized the creation of a backlog. The press waits when all four mail slots are full.',
   'A claim slip for every return. A clerk for every pile. A cabinet for every clerk. I see where this is going.',
   'Tomorrow has reported an umbrella missing. It has asked us not to tell today.',
-  'You have filled the only spare socket. Both fittings are yours. Change them whenever you like.',
+  'The spare socket is full. Switch fittings freely this run. After reform, the workshop starts fresh.',
   'A passenger has mislaid a connection. The train is still here. It’s the eight minutes that have gone.',
   'Research has established that most things are generally where somebody put them.',
   'The archive has returned a century to the wrong millennium. Please arrange collection.',
@@ -607,6 +608,7 @@ function branch() {
     summary,
     !estimate.ok,
   )
+  $('caption').insertAdjacentHTML('beforeend', operational('', 'Resets at reform'))
 }
 function detail() {
   const r = m.rates(s),
@@ -1043,7 +1045,8 @@ function archiveDesk() {
     cost == null ? '' : button(kind, label + '<small>$' + cost + '</small>')
   dialog(
     'Records Department',
-    `<section id="filingDesk">
+    operational('Records and studies reset at reform.') +
+      `<section id="filingDesk">
  <div class="filecount"><b id="stored"></b><span id="clerks"></span></div>
  <progress id="filebar" aria-label="Records filed" max="${capacity(a)}"></progress>
  <div class="spread fine"><span id="inbox"></span><span id="eta"></span></div>
@@ -1055,7 +1058,8 @@ function archiveDesk() {
  ${costs('shelf', 'Expand to ' + drawers[a.shelf + 1] * a.space + ' records', price(a, 'shelf'))}
  ${costs('staff', 'Hire a clerk', price(a, 'staff'))}
  ${a.level ? button('methods', 'Line · ' + methods[a.method][0]) : '<p class="fine">Every return leaves a slip. Clerks file them even while you’re away. Research spends filed records.</p>'}
- </section>` + button('close', 'Back to blueprint'),
+ </section>` +
+      button('close', 'Back to blueprint'),
     'Office 07 · Filing and research',
   )
   updateRegistry()
@@ -1103,11 +1107,12 @@ function lineSettings(id = s.registry.method) {
     .join('')
   dialog(
     'Line settings',
-    `<div id="methods">${choices}</div><p>${id === 4 ? (s.book.laws.includes(20) ? 'Already active with all settings.' : s.book.region ? (s.post ? '15% more returns and eight more offline hours. Fees fall 15%.' : 'Double depot capacity and gain eight offline hours. Fees fall 15%.') : desc) : desc}</p>` +
+    operational('Line settings reset at reform.') +
+      `<div id="methods">${choices}</div><p>${id === 4 ? (s.book.laws.includes(20) ? 'Already active with all settings.' : s.book.region ? (s.post ? '15% more returns and eight more offline hours. Fees fall 15%.' : 'Double depot capacity and gain eight offline hours. Fees fall 15%.') : desc) : desc}</p>` +
       row('Steady returns', fmt(r.speed) + '/min') +
       row('Base fees', '$' + fmt(r.income, 2) + '/min') +
       row('Filing speed', filing({ ...a, method: id }) + '/min') +
-      '<p class="fine">Fund once. Switch freely. <span id="methodFunds">' +
+      '<p class="fine">Switch funded settings freely this run. <span id="methodFunds">' +
       money(s.cash) +
       '</span> available.</p>' +
       (a.method === id
@@ -1160,7 +1165,9 @@ function plans() {
   dialog(
     'Plans',
     button('goal', 'Next · ' + p.title, true) +
+      operational('Tiers 1–2 reset at reform', 'Fittings') +
       ready +
+      permanent('Tiers 3–10 are permanent', 'Patents') +
       button('engineering', 'Machine blueprints · 10 tiers') +
       button('roadmap', 'Promotion map') +
       button('career', 'Charter and Museum') +
